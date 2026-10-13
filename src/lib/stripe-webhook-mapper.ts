@@ -1,10 +1,17 @@
 import type Stripe from "stripe";
+import { getPlanConfig, getPlanFromPriceId } from "@/lib/plans";
 
 export type AgenceUpdate = {
   matchBy: "metadata_agence_id" | "stripe_customer_id";
   matchValue: string;
   update: Record<string, unknown>;
 };
+
+const ALLOWED_STATUSES = new Set(["trialing", "active", "past_due", "canceled"]);
+
+function normalizeSubscriptionStatus(stripeStatus: string): string {
+  return ALLOWED_STATUSES.has(stripeStatus) ? stripeStatus : "past_due";
+}
 
 export function mapStripeEventToAgenceUpdate(event: Stripe.Event): AgenceUpdate | null {
   switch (event.type) {
@@ -18,15 +25,25 @@ export function mapStripeEventToAgenceUpdate(event: Stripe.Event): AgenceUpdate 
         update: {
           stripe_customer_id: session.customer as string,
           stripe_subscription_id: session.subscription as string,
+          subscription_status: "trialing",
         },
       };
     }
     case "customer.subscription.updated": {
       const sub = event.data.object as Stripe.Subscription;
+      const update: Record<string, unknown> = {
+        subscription_status: normalizeSubscriptionStatus(sub.status),
+      };
+      const priceId = sub.items.data[0]?.price?.id;
+      const resolvedPlan = priceId ? getPlanFromPriceId(priceId) : null;
+      if (resolvedPlan) {
+        update.plan = resolvedPlan;
+        update.zone_limit = getPlanConfig(resolvedPlan).zoneLimit;
+      }
       return {
         matchBy: "stripe_customer_id",
         matchValue: sub.customer as string,
-        update: { subscription_status: sub.status },
+        update,
       };
     }
     case "customer.subscription.deleted": {

@@ -30,3 +30,9 @@ export function getPlanConfig(plan: Plan): PlanConfig {
 export function isValidPlan(value: string): value is Plan {
   return value === "starter" || value === "pro";
 }
+
+export function getPlanFromPriceId(priceId: string): Plan | null {
+  if (priceId === process.env.STRIPE_PRICE_STARTER) return "starter";
+  if (priceId === process.env.STRIPE_PRICE_PRO) return "pro";
+  return null;
+}
