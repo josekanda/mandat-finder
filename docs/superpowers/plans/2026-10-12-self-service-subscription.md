@@ -68,7 +68,7 @@ Les Tâches 7 et 11 ci-dessous reflètent déjà ce schéma confirmé — les é
 
 ---
 
-### Tâche 1 : Mettre en place Vitest
+### Task 1: Mettre en place Vitest
 
 **Files:**
 - Modify: `package.json`
@@ -137,7 +137,7 @@ git commit -m "test: ajoute vitest comme test runner"
 
 ---
 
-### Tâche 2 : Configuration des paliers (`src/lib/plans.ts`)
+### Task 2: Configuration des paliers (`src/lib/plans.ts`)
 
 **Files:**
 - Create: `src/lib/plans.ts`
@@ -226,7 +226,7 @@ git commit -m "feat(billing): ajoute la config des paliers Starter/Pro"
 
 ---
 
-### Tâche 3 : Règles d'accès pures (`src/lib/subscription.ts`)
+### Task 3: Règles d'accès pures (`src/lib/subscription.ts`)
 
 **Files:**
 - Create: `src/lib/subscription.ts`
@@ -309,7 +309,7 @@ git commit -m "feat(billing): ajoute les règles d'accès écriture et limite de
 
 ---
 
-### Tâche 4 : Résolution de l'agence courante (`src/lib/agence.ts`)
+### Task 4: Résolution de l'agence courante (`src/lib/agence.ts`)
 
 **Files:**
 - Create: `src/lib/agence.ts`
@@ -424,7 +424,7 @@ git commit -m "feat(multi-tenant): ajoute la résolution de l'agence courante"
 
 ---
 
-### Tâche 5 : Isoler les zones par agence
+### Task 5: Isoler les zones par agence
 
 **Files:**
 - Modify: `src/lib/zones.ts`
@@ -787,7 +787,7 @@ git commit -m "fix(multi-tenant): isole les zones par agence"
 
 ---
 
-### Tâche 6 : Isoler les prospects par agence (corrige une fuite de lecture)
+### Task 6: Isoler les prospects par agence (corrige une fuite de lecture)
 
 **Files:**
 - Modify: `src/app/(app)/dashboard/page.tsx`
@@ -1003,7 +1003,7 @@ git commit -m "fix(multi-tenant): isole les prospects par agence et authentifie 
 
 ---
 
-### Tâche 7 : Migration — colonnes de facturation sur `agences`
+### Task 7: Migration — colonnes de facturation sur `agences`
 
 **Files:**
 - Create: `supabase/migrations/0004_billing_columns.sql`
@@ -1051,7 +1051,7 @@ git commit -m "feat(billing): ajoute les colonnes d'abonnement sur agences"
 
 ---
 
-### Tâche 8 : Client Stripe + construction de la session Checkout
+### Task 8: Client Stripe + construction de la session Checkout
 
 **Files:**
 - Modify: `package.json` (ajoute `stripe`)
@@ -1182,7 +1182,7 @@ git commit -m "feat(billing): ajoute le client Stripe et la construction de sess
 
 ---
 
-### Tâche 9 : Webhook Stripe
+### Task 9: Webhook Stripe
 
 **Files:**
 - Create: `src/lib/stripe-webhook-mapper.ts`
@@ -1391,7 +1391,7 @@ git commit -m "feat(billing): ajoute le webhook Stripe et son mapping d'événem
 
 ---
 
-### Tâche 10 : Page et formulaire d'inscription
+### Task 10: Page et formulaire d'inscription
 
 **Files:**
 - Create: `src/app/signup/page.tsx`
@@ -1600,7 +1600,7 @@ git commit -m "feat(signup): ajoute la page et le formulaire d'inscription publi
 
 ---
 
-### Tâche 11 : Server action d'inscription
+### Task 11: Server action d'inscription
 
 **Files:**
 - Create: `src/app/signup/actions.ts`
@@ -1709,7 +1709,7 @@ git commit -m "feat(signup): ajoute la server action de création de compte + St
 
 ---
 
-### Tâche 12 : Appliquer la limite de zones à l'inscription
+### Task 12: Appliquer la limite de zones à l'inscription
 
 **Files:**
 - Modify: `src/app/(app)/zones/page.tsx`
@@ -1790,7 +1790,7 @@ git commit -m "feat(billing): applique la limite de zones selon le palier"
 
 ---
 
-### Tâche 13 : Lecture seule hors période payée + portail de facturation
+### Task 13: Lecture seule hors période payée + portail de facturation
 
 **Files:**
 - Modify: `src/app/(app)/zones/page.tsx` (`deleteZone`, `toggleZone`)
