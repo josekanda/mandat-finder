@@ -37,6 +37,7 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
   let query = supabase
     .from("prospects")
     .select("id, adresse, code_postal, score, annee_construction, statut, latitude, longitude")
+    .eq("agence_id", agenceId)
     .order("score", { ascending: false })
     .limit(500);
 

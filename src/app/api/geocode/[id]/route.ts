@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { getCurrentAgenceId } from "@/lib/agence";
 
 const QC_LAT = { min: 44.9, max: 62.6 };
 const QC_LON = { min: -79.8, max: -57.1 };
@@ -34,12 +35,20 @@ type RouteParams = { params: Promise<{ id: string }> };
 
 export async function POST(_req: NextRequest, { params }: RouteParams) {
   const { id } = await params;
-  const supabase = createServiceClient();
 
-  const { data: prospect, error } = await supabase
+  const supabase = await createClient();
+  const agenceId = await getCurrentAgenceId(supabase);
+  if (!agenceId) {
+    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  }
+
+  const supabaseAdmin = createServiceClient();
+
+  const { data: prospect, error } = await supabaseAdmin
     .from("prospects")
     .select("id, adresse, municipalite")
     .eq("id", id)
+    .eq("agence_id", agenceId)
     .single();
 
   if (error || !prospect) {
@@ -72,10 +81,11 @@ export async function POST(_req: NextRequest, { params }: RouteParams) {
   const update: Record<string, unknown> = { latitude: lat, longitude: lon };
   if (postal) update.code_postal = postal;
 
-  const { error: updateError } = await supabase
+  const { error: updateError } = await supabaseAdmin
     .from("prospects")
     .update(update)
-    .eq("id", id);
+    .eq("id", id)
+    .eq("agence_id", agenceId);
 
   if (updateError) {
     return NextResponse.json({ error: "Erreur de mise à jour" }, { status: 500 });

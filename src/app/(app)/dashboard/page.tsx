@@ -36,6 +36,7 @@ export default async function DashboardPage() {
   let prospectsQuery = supabase
     .from("prospects")
     .select("id, adresse, code_postal, score, annee_construction, statut")
+    .eq("agence_id", agenceId)
     .order("score", { ascending: false })
     .limit(500);
   if (zoneFilter) prospectsQuery = prospectsQuery.or(zoneFilter);
@@ -43,6 +44,7 @@ export default async function DashboardPage() {
   let chartQuery = supabase
     .from("prospects")
     .select("annee_construction, statut, score")
+    .eq("agence_id", agenceId)
     .limit(500);
   if (zoneFilter) chartQuery = chartQuery.or(zoneFilter);
 

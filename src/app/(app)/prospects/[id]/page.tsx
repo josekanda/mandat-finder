@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { getCurrentAgenceId } from "@/lib/agence";
 import ProspectStatusSelect from "@/components/prospect-status-select";
 import ProspectMap from "@/components/prospect-map";
 import GeocodeButton from "@/components/geocode-button";
@@ -64,6 +65,10 @@ async function updateProspectNotes(formData: FormData) {
 
 export default async function ProspectDetailPage({ params }: PageProps) {
   const { id } = await params;
+  const supabaseUser = await createClient();
+  const agenceId = await getCurrentAgenceId(supabaseUser);
+  if (!agenceId) redirect("/login");
+
   const supabase = createServiceClient();
 
   const { data, error } = await supabase
@@ -72,6 +77,7 @@ export default async function ProspectDetailPage({ params }: PageProps) {
              annee_construction, annees_detention, evaluation_municipale, type_immeuble,
              nb_logements, is_societe, statut, notes, source, type_bien, latitude, longitude`)
     .eq("id", id)
+    .eq("agence_id", agenceId)
     .single();
 
   if (error) notFound();
