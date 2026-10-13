@@ -99,6 +99,18 @@ async function toggleZone(formData: FormData) {
   const actif = formData.get("actif") === "true";
   if (!id) return;
 
+  if (!actif) {
+    const { count } = await supabaseAdmin
+      .from("zones")
+      .select("id", { count: "exact", head: true })
+      .eq("agence_id", agenceId)
+      .eq("actif", true);
+
+    if (isZoneLimitReached(count ?? 0, billing!.zoneLimit)) {
+      redirect("/zones?error=zone_limit_reached");
+    }
+  }
+
   await supabaseAdmin.from("zones").update({ actif: !actif }).eq("id", id).eq("agence_id", agenceId);
   revalidatePath("/zones");
 }
