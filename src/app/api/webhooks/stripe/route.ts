@@ -26,7 +26,29 @@ export async function POST(request: NextRequest) {
   const supabaseAdmin = createServiceClient();
   const column = mapped.matchBy === "metadata_agence_id" ? "id" : "stripe_customer_id";
 
-  await supabaseAdmin.from("agences").update(mapped.update).eq(column, mapped.matchValue);
+  const { data, error } = await supabaseAdmin
+    .from("agences")
+    .update(mapped.update)
+    .eq(column, mapped.matchValue)
+    .select("id");
+
+  if (error) {
+    console.error("Stripe webhook: échec de la mise à jour agence", {
+      eventType: event.type,
+      matchBy: mapped.matchBy,
+      matchValue: mapped.matchValue,
+      error,
+    });
+    return NextResponse.json({ error: "Erreur de mise à jour" }, { status: 500 });
+  }
+
+  if (!data || data.length === 0) {
+    console.warn("Stripe webhook: aucune agence correspondante", {
+      eventType: event.type,
+      matchBy: mapped.matchBy,
+      matchValue: mapped.matchValue,
+    });
+  }
 
   return NextResponse.json({ received: true });
 }
