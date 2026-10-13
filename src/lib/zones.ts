@@ -6,19 +6,21 @@ type ZoneFilter = {
 };
 
 /**
- * Construit le filtre OR pour les zones actives.
+ * Construit le filtre OR pour les zones actives de l'agence donnée.
  * Couvre deux cas :
  *  1. Prospects géocodés  → code_postal commence par le préfixe FSA (ex: H2L%)
  *  2. Prospects non géocodés → region_administrative ou municipalite correspond
  *
- * Retourne null si aucune zone active → pas de filtre, tout s'affiche.
+ * agenceId doit provenir de getCurrentAgenceId() pour l'utilisateur authentifié.
+ * Retourne null si l'agence n'a aucune zone active → pas de filtre, tout s'affiche.
  */
-export async function getZoneFilters(): Promise<ZoneFilter | null> {
+export async function getZoneFilters(agenceId: string): Promise<ZoneFilter | null> {
   const supa = createServiceClient();
   const { data } = await supa
     .from("zones")
     .select("code_postal, region_administrative, ville")
-    .eq("actif", true);
+    .eq("actif", true)
+    .eq("agence_id", agenceId);
 
   if (!data || data.length === 0) return null;
 

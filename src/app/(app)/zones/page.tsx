@@ -1,25 +1,19 @@
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { getCurrentAgenceId } from "@/lib/agence";
 
 const REGIONS_QC = [
-  "Bas-Saint-Laurent",
-  "Saguenay–Lac-Saint-Jean",
-  "Capitale-Nationale",
-  "Mauricie",
-  "Estrie",
-  "Montréal",
-  "Outaouais",
-  "Abitibi-Témiscamingue",
-  "Côte-Nord",
-  "Nord-du-Québec",
-  "Gaspésie–Îles-de-la-Madeleine",
-  "Chaudière-Appalaches",
-  "Laval",
-  "Lanaudière",
-  "Laurentides",
-  "Montérégie",
-  "Centre-du-Québec",
+  "Bas-Saint-Laurent", "Saguenay–Lac-Saint-Jean", "Capitale-Nationale", "Mauricie",
+  "Estrie", "Montréal", "Outaouais", "Abitibi-Témiscamingue", "Côte-Nord",
+  "Nord-du-Québec", "Gaspésie–Îles-de-la-Madeleine", "Chaudière-Appalaches",
+  "Laval", "Lanaudière", "Laurentides", "Montérégie", "Centre-du-Québec",
 ];
+
+const ERROR_MESSAGES: Record<string, string> = {
+  zone_limit_reached: "Limite de zones atteinte pour votre palier. Passez au palier Pro pour en ajouter davantage.",
+  subscription_inactive: "Votre abonnement n'est plus actif. Mettez à jour votre moyen de paiement pour continuer.",
+};
 
 type ZoneRow = {
   id: string;
@@ -33,22 +27,18 @@ type ZoneRow = {
 async function addZone(formData: FormData) {
   "use server";
   const supabase = await createClient();
-  const supa = createServiceClient();
+  const agenceId = await getCurrentAgenceId(supabase);
+  if (!agenceId) return;
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return;
-
-  const agence = await supa.from("agences").select("id").limit(1).single();
-  if (!agence.data) return;
+  const supabaseAdmin = createServiceClient();
 
   const code_postal = (formData.get("code_postal") as string ?? "").trim().toUpperCase() || null;
   const ville = (formData.get("ville") as string ?? "").trim() || null;
   const region = (formData.get("region_administrative") as string ?? "").trim();
-
   if (!region) return;
 
-  await supa.from("zones").insert({
-    agence_id: agence.data.id,
+  await supabaseAdmin.from("zones").insert({
+    agence_id: agenceId,
     code_postal,
     ville,
     region_administrative: region,
@@ -60,29 +50,46 @@ async function addZone(formData: FormData) {
 
 async function deleteZone(formData: FormData) {
   "use server";
-  const supa = createServiceClient();
+  const supabase = await createClient();
+  const agenceId = await getCurrentAgenceId(supabase);
+  if (!agenceId) return;
+
+  const supabaseAdmin = createServiceClient();
   const id = formData.get("id") as string;
   if (!id) return;
-  await supa.from("zones").delete().eq("id", id);
+
+  await supabaseAdmin.from("zones").delete().eq("id", id).eq("agence_id", agenceId);
   revalidatePath("/zones");
 }
 
 async function toggleZone(formData: FormData) {
   "use server";
-  const supa = createServiceClient();
+  const supabase = await createClient();
+  const agenceId = await getCurrentAgenceId(supabase);
+  if (!agenceId) return;
+
+  const supabaseAdmin = createServiceClient();
   const id = formData.get("id") as string;
   const actif = formData.get("actif") === "true";
   if (!id) return;
-  await supa.from("zones").update({ actif: !actif }).eq("id", id);
+
+  await supabaseAdmin.from("zones").update({ actif: !actif }).eq("id", id).eq("agence_id", agenceId);
   revalidatePath("/zones");
 }
 
-export default async function ZonesPage() {
-  const supabase = createServiceClient();
+type PageProps = { searchParams: Promise<{ error?: string }> };
 
-  const { data, error } = await supabase
+export default async function ZonesPage({ searchParams }: PageProps) {
+  const { error: errorCode } = await searchParams;
+  const supabase = await createClient();
+  const agenceId = await getCurrentAgenceId(supabase);
+  if (!agenceId) redirect("/login");
+
+  const supabaseAdmin = createServiceClient();
+  const { data, error } = await supabaseAdmin
     .from("zones")
     .select("id, code_postal, ville, region_administrative, actif, rayon_km")
+    .eq("agence_id", agenceId)
     .order("region_administrative", { ascending: true })
     .limit(200);
 
@@ -97,7 +104,6 @@ export default async function ZonesPage() {
   const zones = (data ?? []) as ZoneRow[];
   const actives = zones.filter((z) => z.actif);
 
-  // Regrouper par région
   const byRegion: Record<string, ZoneRow[]> = {};
   for (const z of zones) {
     const r = z.region_administrative ?? "Sans région";
@@ -115,7 +121,12 @@ export default async function ZonesPage() {
         </p>
       </section>
 
-      {/* KPIs */}
+      {errorCode && ERROR_MESSAGES[errorCode] && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          {ERROR_MESSAGES[errorCode]}
+        </div>
+      )}
+
       <section className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
           <p className="text-sm text-neutral-500">Zones configurées</p>
@@ -135,7 +146,6 @@ export default async function ZonesPage() {
       </section>
 
       <section className="grid gap-6 xl:grid-cols-[1fr_380px]">
-        {/* Liste groupée par région */}
         <div className="space-y-4">
           {zones.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-neutral-300 bg-white p-10 text-center text-sm text-neutral-500">
@@ -172,9 +182,7 @@ export default async function ZonesPage() {
                             <button
                               type="submit"
                               className={`rounded-full px-2.5 py-1 text-xs font-medium transition hover:opacity-80 ${
-                                zone.actif
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : "bg-neutral-100 text-neutral-700"
+                                zone.actif ? "bg-emerald-100 text-emerald-800" : "bg-neutral-100 text-neutral-700"
                               }`}
                             >
                               {zone.actif ? "Active" : "Inactive"}
@@ -184,10 +192,7 @@ export default async function ZonesPage() {
                         <td className="px-5 py-3">
                           <form action={deleteZone}>
                             <input type="hidden" name="id" value={zone.id} />
-                            <button
-                              type="submit"
-                              className="text-xs text-neutral-400 hover:text-red-600 transition"
-                            >
+                            <button type="submit" className="text-xs text-neutral-400 hover:text-red-600 transition">
                               Supprimer
                             </button>
                           </form>
@@ -201,7 +206,6 @@ export default async function ZonesPage() {
           )}
         </div>
 
-        {/* Formulaire d'ajout */}
         <div className="space-y-4">
           <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
             <h2 className="text-base font-semibold text-neutral-950">Ajouter une zone</h2>
@@ -211,9 +215,7 @@ export default async function ZonesPage() {
 
             <form action={addZone} className="mt-5 space-y-4">
               <div>
-                <label className="mb-1 block text-sm font-medium text-neutral-700">
-                  Région administrative
-                </label>
+                <label className="mb-1 block text-sm font-medium text-neutral-700">Région administrative</label>
                 <select
                   name="region_administrative"
                   required
@@ -264,12 +266,8 @@ export default async function ZonesPage() {
             <h2 className="text-sm font-semibold text-neutral-950">Exemples de FSA Montréal</h2>
             <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-neutral-600">
               {[
-                ["H2S", "Rosemont"],
-                ["H1S", "Mercier"],
-                ["H2J", "Plateau-Mont-Royal"],
-                ["H3H", "Ville-Marie"],
-                ["H4E", "LaSalle"],
-                ["H8R", "Lachine"],
+                ["H2S", "Rosemont"], ["H1S", "Mercier"], ["H2J", "Plateau-Mont-Royal"],
+                ["H3H", "Ville-Marie"], ["H4E", "LaSalle"], ["H8R", "Lachine"],
               ].map(([fsa, nom]) => (
                 <div key={fsa} className="rounded-lg bg-neutral-50 px-3 py-2">
                   <span className="font-mono font-semibold text-neutral-900">{fsa}</span>

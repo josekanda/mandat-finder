@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { createServiceClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 import ProspectsSync from "@/components/prospects-sync";
 import { getZoneFilters } from "@/lib/zones";
+import { getCurrentAgenceId } from "@/lib/agence";
 
 export type ProspectListItem = {
   id: string;
@@ -27,8 +29,10 @@ type PageProps = {
 
 export default async function ProspectsPage({ searchParams }: PageProps) {
   const { periode, statut } = await searchParams;
+  const agenceId = await getCurrentAgenceId(await createClient());
+  if (!agenceId) redirect("/login");
   const supabase = createServiceClient();
-  const zoneFilters = await getZoneFilters();
+  const zoneFilters = await getZoneFilters(agenceId);
 
   let query = supabase
     .from("prospects")

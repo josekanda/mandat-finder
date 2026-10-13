@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { createServiceClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 import DashboardCharts from "@/components/dashboard-charts";
 import { getZoneFilters } from "@/lib/zones";
+import { getCurrentAgenceId } from "@/lib/agence";
 
 function formatNumber(value: number) {
   return new Intl.NumberFormat("fr-CA").format(value);
@@ -24,8 +26,10 @@ function scoreBadge(score: number | null) {
 }
 
 export default async function DashboardPage() {
+  const agenceId = await getCurrentAgenceId(await createClient());
+  if (!agenceId) redirect("/login");
   const supabase = createServiceClient();
-  const zoneFilters = await getZoneFilters();
+  const zoneFilters = await getZoneFilters(agenceId);
   const zoneFilter = zoneFilters?.orFilter ?? null;
   const fsaPrefixes = zoneFilters?.fsaPrefixes ?? null;
 
