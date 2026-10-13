@@ -1,7 +1,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { getCurrentAgenceId } from "@/lib/agence";
+import { getCurrentAgenceId, getAgenceBillingInfo } from "@/lib/agence";
+import { isWriteAllowed, isZoneLimitReached } from "@/lib/subscription";
 
 const REGIONS_QC = [
   "Bas-Saint-Laurent", "Saguenay–Lac-Saint-Jean", "Capitale-Nationale", "Mauricie",
@@ -30,7 +31,22 @@ async function addZone(formData: FormData) {
   const agenceId = await getCurrentAgenceId(supabase);
   if (!agenceId) return;
 
+  const billing = await getAgenceBillingInfo(agenceId);
+  if (!billing || !isWriteAllowed(billing.subscriptionStatus)) {
+    redirect("/zones?error=subscription_inactive");
+  }
+
   const supabaseAdmin = createServiceClient();
+
+  const { count } = await supabaseAdmin
+    .from("zones")
+    .select("id", { count: "exact", head: true })
+    .eq("agence_id", agenceId)
+    .eq("actif", true);
+
+  if (isZoneLimitReached(count ?? 0, billing!.zoneLimit)) {
+    redirect("/zones?error=zone_limit_reached");
+  }
 
   const code_postal = (formData.get("code_postal") as string ?? "").trim().toUpperCase() || null;
   const ville = (formData.get("ville") as string ?? "").trim() || null;
