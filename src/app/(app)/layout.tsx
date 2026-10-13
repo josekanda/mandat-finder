@@ -2,6 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { getCurrentAgenceId, getAgenceBillingInfo } from "@/lib/agence";
+import { isWriteAllowed } from "@/lib/subscription";
+import { stripe } from "@/lib/stripe";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard",  icon: "▦" },
@@ -17,13 +20,51 @@ async function logout() {
   redirect("/login");
 }
 
+async function openBillingPortal() {
+  "use server";
+  const supabase = await createClient();
+  const agenceId = await getCurrentAgenceId(supabase);
+  if (!agenceId) redirect("/login");
+
+  const supabaseAdmin = createServiceClient();
+  const { data: agence } = await supabaseAdmin
+    .from("agences")
+    .select("stripe_customer_id")
+    .eq("id", agenceId)
+    .single();
+
+  if (!agence?.stripe_customer_id) redirect("/dashboard");
+
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL!;
+  const portalSession = await stripe.billingPortal.sessions.create({
+    customer: agence.stripe_customer_id,
+    return_url: `${siteUrl}/dashboard`,
+  });
+
+  redirect(portalSession.url);
+}
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
+  const agenceId = await getCurrentAgenceId(supabase);
+  const billing = agenceId ? await getAgenceBillingInfo(agenceId) : null;
+  const showBillingBanner = billing !== null && !isWriteAllowed(billing.subscriptionStatus);
+
   return (
     <div className="min-h-screen bg-[#0C0C0C] text-[#F0F0F0]">
+      {showBillingBanner && (
+        <div className="flex items-center justify-center gap-3 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-400">
+          <span>Votre abonnement n&apos;est plus actif — accès en lecture seule.</span>
+          <form action={openBillingPortal}>
+            <button type="submit" className="underline underline-offset-2 hover:text-amber-300">
+              Mettre à jour mon paiement
+            </button>
+          </form>
+        </div>
+      )}
       <div className="mx-auto flex min-h-screen max-w-[1600px]">
 
         {/* ── Sidebar ── */}

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { getCurrentAgenceId } from "@/lib/agence";
+import { getCurrentAgenceId, getAgenceBillingInfo } from "@/lib/agence";
+import { isWriteAllowed } from "@/lib/subscription";
 import ProspectStatusSelect from "@/components/prospect-status-select";
 import ProspectMap from "@/components/prospect-map";
 import GeocodeButton from "@/components/geocode-button";
@@ -29,7 +30,13 @@ type ProspectDetail = {
   longitude: number | null;
 };
 
-type PageProps = { params: Promise<{ id: string }> };
+type PageProps = { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> };
+
+const ERROR_MESSAGES: Record<string, string> = {
+  update_failed: "Impossible de mettre à jour le statut.",
+  notes_failed: "Impossible d'enregistrer les notes.",
+  subscription_inactive: "Votre abonnement n'est plus actif. Mettez à jour votre moyen de paiement pour continuer.",
+};
 
 function scoreBadge(score: number | null) {
   const s = score ?? 0;
@@ -44,7 +51,16 @@ async function updateProspectStatus(formData: FormData) {
   const nextStatus = String(formData.get("statut") ?? "");
   const allowed    = ["découvert", "contacté", "rdv", "mandat signé"];
   if (!prospectId || !allowed.includes(nextStatus)) return;
+
   const supabase = await createClient();
+  const agenceId = await getCurrentAgenceId(supabase);
+  if (!agenceId) return;
+
+  const billing = await getAgenceBillingInfo(agenceId);
+  if (!billing || !isWriteAllowed(billing.subscriptionStatus)) {
+    redirect(`/prospects/${prospectId}?error=subscription_inactive`);
+  }
+
   const { error } = await supabase.from("prospects").update({ statut: nextStatus }).eq("id", prospectId);
   if (error) redirect(`/prospects/${prospectId}?error=update_failed`);
   revalidatePath("/dashboard");
@@ -57,14 +73,24 @@ async function updateProspectNotes(formData: FormData) {
   const prospectId = String(formData.get("prospectId") ?? "");
   const notes      = String(formData.get("notes") ?? "");
   if (!prospectId) return;
+
   const supabase = await createClient();
+  const agenceId = await getCurrentAgenceId(supabase);
+  if (!agenceId) return;
+
+  const billing = await getAgenceBillingInfo(agenceId);
+  if (!billing || !isWriteAllowed(billing.subscriptionStatus)) {
+    redirect(`/prospects/${prospectId}?error=subscription_inactive`);
+  }
+
   const { error } = await supabase.from("prospects").update({ notes }).eq("id", prospectId);
   if (error) redirect(`/prospects/${prospectId}?error=notes_failed`);
   revalidatePath(`/prospects/${prospectId}`);
 }
 
-export default async function ProspectDetailPage({ params }: PageProps) {
+export default async function ProspectDetailPage({ params, searchParams }: PageProps) {
   const { id } = await params;
+  const { error: errorCode } = await searchParams;
   const supabaseUser = await createClient();
   const agenceId = await getCurrentAgenceId(supabaseUser);
   if (!agenceId) redirect("/login");
@@ -112,6 +138,12 @@ export default async function ProspectDetailPage({ params }: PageProps) {
           </span>
         )}
       </div>
+
+      {errorCode && ERROR_MESSAGES[errorCode] && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-400">
+          {ERROR_MESSAGES[errorCode]}
+        </div>
+      )}
 
       {/* En-tête */}
       <section className="rounded-2xl border border-[#272727] bg-[#141414] p-6 shadow-sm">

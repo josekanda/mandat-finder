@@ -70,6 +70,11 @@ async function deleteZone(formData: FormData) {
   const agenceId = await getCurrentAgenceId(supabase);
   if (!agenceId) return;
 
+  const billing = await getAgenceBillingInfo(agenceId);
+  if (!billing || !isWriteAllowed(billing.subscriptionStatus)) {
+    redirect("/zones?error=subscription_inactive");
+  }
+
   const supabaseAdmin = createServiceClient();
   const id = formData.get("id") as string;
   if (!id) return;
@@ -83,6 +88,11 @@ async function toggleZone(formData: FormData) {
   const supabase = await createClient();
   const agenceId = await getCurrentAgenceId(supabase);
   if (!agenceId) return;
+
+  const billing = await getAgenceBillingInfo(agenceId);
+  if (!billing || !isWriteAllowed(billing.subscriptionStatus)) {
+    redirect("/zones?error=subscription_inactive");
+  }
 
   const supabaseAdmin = createServiceClient();
   const id = formData.get("id") as string;
