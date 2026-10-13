@@ -15,3 +15,9 @@ alter table agences
 alter table agences
   add constraint agences_subscription_status_check
     check (subscription_status is null or subscription_status in ('trialing', 'active', 'past_due', 'canceled'));
+
+update agences
+  set subscription_status = 'active',
+      plan = 'pro',
+      zone_limit = null
+  where subscription_status is null;

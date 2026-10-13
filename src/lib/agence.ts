@@ -29,7 +29,11 @@ export async function getAgenceBillingInfo(
     .eq("id", agenceId)
     .single();
 
-  if (error || !data) return null;
+  if (error) {
+    console.error("getAgenceBillingInfo: échec de la requête agences", error);
+    return null;
+  }
+  if (!data) return null;
   return {
     subscriptionStatus: data.subscription_status as SubscriptionStatus | null,
     zoneLimit: data.zone_limit as number | null,
