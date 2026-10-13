@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getCurrentAgenceId, getAgenceBillingInfo } from "@/lib/agence";
 import { isWriteAllowed } from "@/lib/subscription";
-import { stripe } from "@/lib/stripe";
+import { getStripe } from "@/lib/stripe";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard",  icon: "▦" },
@@ -36,7 +36,7 @@ async function openBillingPortal() {
   if (!agence?.stripe_customer_id) redirect("/dashboard");
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL!;
-  const portalSession = await stripe.billingPortal.sessions.create({
+  const portalSession = await getStripe().billingPortal.sessions.create({
     customer: agence.stripe_customer_id,
     return_url: `${siteUrl}/dashboard`,
   });

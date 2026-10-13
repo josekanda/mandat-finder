@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getPlanConfig, isValidPlan } from "@/lib/plans";
-import { stripe, buildCheckoutSessionParams } from "@/lib/stripe";
+import { getStripe, buildCheckoutSessionParams } from "@/lib/stripe";
 
 export async function signup(formData: FormData) {
   const nomAgence = String(formData.get("nom_agence") ?? "").trim();
@@ -31,7 +31,6 @@ export async function signup(formData: FormData) {
     .insert({
       nom: nomAgence,
       plan: planInput,
-      subscription_status: "trialing",
       trial_ends_at: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
       zone_limit: planConfig.zoneLimit,
     })
@@ -51,14 +50,19 @@ export async function signup(formData: FormData) {
   }
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL!;
-  const session = await stripe.checkout.sessions.create(
-    buildCheckoutSessionParams({
-      plan: planInput,
-      agenceId: agence!.id,
-      customerEmail: email,
-      siteUrl,
-    })
-  );
+  let session;
+  try {
+    session = await getStripe().checkout.sessions.create(
+      buildCheckoutSessionParams({
+        plan: planInput,
+        agenceId: agence!.id,
+        customerEmail: email,
+        siteUrl,
+      })
+    );
+  } catch {
+    redirect("/signup?error=checkout_failed");
+  }
 
   if (!session.url) {
     redirect("/signup?error=checkout_failed");
