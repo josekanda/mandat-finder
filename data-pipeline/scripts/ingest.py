@@ -588,12 +588,20 @@ def ingest(code_postal: str, code_geo: str | None = None, no_geocode: bool = Fal
         print(f"[ingest] {missing_matricule} propriétés sans matricule — ignorées (pas de clé stable pour l'upsert)")
 
     # Identifier les prospects obsolètes pour cette zone (disparus de la source MAMH)
-    existing_q = supa.table("prospects").select("id, matricule")
-    if code_geo:
-        existing_q = existing_q.eq("source_code_geo", str(code_geo))
-    else:
-        existing_q = existing_q.eq("code_postal", code_postal)
-    existing = existing_q.execute().data or []
+    existing: list[dict] = []
+    page_size = 1000
+    offset = 0
+    while True:
+        page_q = supa.table("prospects").select("id, matricule")
+        if code_geo:
+            page_q = page_q.eq("source_code_geo", str(code_geo))
+        else:
+            page_q = page_q.eq("code_postal", code_postal)
+        page = page_q.range(offset, offset + page_size - 1).execute().data or []
+        existing.extend(page)
+        if len(page) < page_size:
+            break
+        offset += page_size
 
     new_matricules = {r["matricule"] for r in has_matricule}
     stale_ids = [r["id"] for r in existing if r["matricule"] and r["matricule"] not in new_matricules]
