@@ -4,6 +4,7 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import DashboardCharts from "@/components/dashboard-charts";
 import { getZoneFilters } from "@/lib/zones";
 import { getCurrentAgenceId } from "@/lib/agence";
+import { mergeProspectSuivi } from "@/lib/prospect-suivi";
 
 function formatNumber(value: number) {
   return new Intl.NumberFormat("fr-CA").format(value);
@@ -15,7 +16,6 @@ type ProspectRow = {
   code_postal: string | null;
   score: number | null;
   annee_construction: number | null;
-  statut: string | null;
 };
 
 function scoreBadge(score: number | null) {
@@ -35,21 +35,33 @@ export default async function DashboardPage() {
 
   let prospectsQuery = supabase
     .from("prospects")
-    .select("id, adresse, code_postal, score, annee_construction, statut")
-    .eq("agence_id", agenceId)
+    .select("id, adresse, code_postal, score, annee_construction")
     .order("score", { ascending: false })
     .limit(500);
   if (zoneFilter) prospectsQuery = prospectsQuery.or(zoneFilter);
 
   let chartQuery = supabase
     .from("prospects")
-    .select("annee_construction, statut, score")
-    .eq("agence_id", agenceId)
+    .select("id, annee_construction, score")
     .limit(500);
   if (zoneFilter) chartQuery = chartQuery.or(zoneFilter);
 
-  const { data: prospects, error } = await prospectsQuery;
-  const { data: chartData } = await chartQuery;
+  const { data: prospectsData, error } = await prospectsQuery;
+  const { data: chartProspects } = await chartQuery;
+
+  const prospectIds = (prospectsData ?? []).map((p) => p.id);
+  const chartIds = (chartProspects ?? []).map((p) => p.id);
+  const allIds = [...new Set([...prospectIds, ...chartIds])];
+
+  const { data: suiviData } = allIds.length
+    ? await supabase
+        .from("agence_prospect_suivi")
+        .select("prospect_id, statut, notes")
+        .eq("agence_id", agenceId)
+        .in("prospect_id", allIds)
+    : { data: [] };
+
+  const suivi = suiviData ?? [];
 
   if (error) {
     return (
@@ -61,7 +73,7 @@ export default async function DashboardPage() {
     );
   }
 
-  const rows = (prospects ?? []) as ProspectRow[];
+  const rows = mergeProspectSuivi((prospectsData ?? []) as ProspectRow[], suivi);
   const totalProspects   = rows.length;
   const hotProspects     = rows.filter((r) => (r.score ?? 0) >= 70).length;
   const pre1960          = rows.filter((r) => (r.annee_construction ?? Infinity) <= 1960).length;
@@ -71,6 +83,11 @@ export default async function DashboardPage() {
 
   const topProspects = rows.slice(0, 5);
   const zoneActive   = zoneFilters !== null;
+
+  const chartData = mergeProspectSuivi(
+    (chartProspects ?? []) as { id: string; annee_construction: number | null; score: number | null }[],
+    suivi
+  );
 
   return (
     <div className="space-y-8">
