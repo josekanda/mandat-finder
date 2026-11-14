@@ -38,8 +38,14 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
   let query = supabase
     .from("prospects")
     .select("id, adresse, code_postal, score, annee_construction, latitude, longitude")
-    .order("score", { ascending: false })
-    .limit(500);
+    .order("score", { ascending: false });
+
+  // Sans filtre statut, on plafonne la requête à 500. Avec filtre statut, le statut
+  // vient du suivi (filtré en JS après fusion) : on récupère tout le pool filtré par
+  // zone/période pour ne pas perdre de correspondances, puis on plafonne après filtrage.
+  if (!statut) {
+    query = query.limit(500);
+  }
 
   if (zoneFilters) query = query.or(zoneFilters.orFilter);
 
@@ -61,19 +67,23 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
   }
 
   const prospectIds = (data ?? []).map((p) => p.id);
-  const { data: suiviData } = prospectIds.length
+  const { data: suiviData, error: suiviError } = prospectIds.length
     ? await supabase
         .from("agence_prospect_suivi")
         .select("prospect_id, statut, notes")
         .eq("agence_id", agenceId)
         .in("prospect_id", prospectIds)
-    : { data: [] };
+    : { data: [], error: null };
+
+  // Fail-open : on affiche les prospects avec le statut par défaut, mais l'erreur
+  // reste visible dans les logs serveur.
+  if (suiviError) console.error("Erreur lors du chargement du suivi des prospects:", suiviError);
 
   let prospects = mergeProspectSuivi((data ?? []) as Omit<ProspectListItem, "statut" | "notes">[], suiviData ?? []);
 
   // Le filtre par statut s'applique après la fusion : "statut" vient maintenant
   // du suivi de l'agence, plus d'une colonne directe sur prospects.
-  if (statut) prospects = prospects.filter((p) => p.statut === statut);
+  if (statut) prospects = prospects.filter((p) => p.statut === statut).slice(0, 500);
 
   const activeFilter = periode
     ? `Période : ${PERIODE_LABELS[periode] ?? periode}`
