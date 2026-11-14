@@ -48,7 +48,6 @@ export async function POST(_req: NextRequest, { params }: RouteParams) {
     .from("prospects")
     .select("id, adresse, municipalite")
     .eq("id", id)
-    .eq("agence_id", agenceId)
     .single();
 
   if (error || !prospect) {
@@ -73,7 +72,6 @@ export async function POST(_req: NextRequest, { params }: RouteParams) {
   const lon = parseFloat(hit.lon);
   const postal: string | null = hit.address?.postcode ?? null;
 
-  // Rejeter si hors Québec
   if (lat < QC_LAT.min || lat > QC_LAT.max || lon < QC_LON.min || lon > QC_LON.max) {
     return NextResponse.json({ error: "Coordonnées hors Québec" }, { status: 422 });
   }
@@ -84,8 +82,7 @@ export async function POST(_req: NextRequest, { params }: RouteParams) {
   const { error: updateError } = await supabaseAdmin
     .from("prospects")
     .update(update)
-    .eq("id", id)
-    .eq("agence_id", agenceId);
+    .eq("id", id);
 
   if (updateError) {
     return NextResponse.json({ error: "Erreur de mise à jour" }, { status: 500 });
