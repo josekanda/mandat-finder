@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getCurrentAgenceId, getAgenceBillingInfo } from "@/lib/agence";
 import { isWriteAllowed } from "@/lib/subscription";
+import { mergeProspectSuivi } from "@/lib/prospect-suivi";
 import ProspectStatusSelect from "@/components/prospect-status-select";
 import ProspectMap from "@/components/prospect-map";
 import GeocodeButton from "@/components/geocode-button";
@@ -61,7 +62,12 @@ async function updateProspectStatus(formData: FormData) {
     redirect(`/prospects/${prospectId}?error=subscription_inactive`);
   }
 
-  const { error } = await supabase.from("prospects").update({ statut: nextStatus }).eq("id", prospectId);
+  const { error } = await supabase
+    .from("agence_prospect_suivi")
+    .upsert(
+      { agence_id: agenceId, prospect_id: prospectId, statut: nextStatus, updated_at: new Date().toISOString() },
+      { onConflict: "agence_id,prospect_id" }
+    );
   if (error) redirect(`/prospects/${prospectId}?error=update_failed`);
   revalidatePath("/dashboard");
   revalidatePath("/prospects");
@@ -83,7 +89,12 @@ async function updateProspectNotes(formData: FormData) {
     redirect(`/prospects/${prospectId}?error=subscription_inactive`);
   }
 
-  const { error } = await supabase.from("prospects").update({ notes }).eq("id", prospectId);
+  const { error } = await supabase
+    .from("agence_prospect_suivi")
+    .upsert(
+      { agence_id: agenceId, prospect_id: prospectId, notes, updated_at: new Date().toISOString() },
+      { onConflict: "agence_id,prospect_id" }
+    );
   if (error) redirect(`/prospects/${prospectId}?error=notes_failed`);
   revalidatePath(`/prospects/${prospectId}`);
 }
@@ -101,13 +112,20 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
     .from("prospects")
     .select(`id, adresse, code_postal, municipalite, region_administrative, mrc, score,
              annee_construction, annees_detention, evaluation_municipale, type_immeuble,
-             nb_logements, is_societe, statut, notes, source, type_bien, latitude, longitude`)
+             nb_logements, is_societe, source, type_bien, latitude, longitude`)
     .eq("id", id)
-    .eq("agence_id", agenceId)
     .single();
 
   if (error) notFound();
-  const p = data as unknown as ProspectDetail;
+
+  const { data: suiviRow } = await supabase
+    .from("agence_prospect_suivi")
+    .select("prospect_id, statut, notes")
+    .eq("agence_id", agenceId)
+    .eq("prospect_id", id)
+    .maybeSingle();
+
+  const [p] = mergeProspectSuivi([data as Omit<ProspectDetail, "statut" | "notes">], suiviRow ? [suiviRow] : []);
 
   const timeline = [
     { label: "Prospect détecté",      value: "Ligne créée dans la base",          done: true },
