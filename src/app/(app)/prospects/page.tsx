@@ -4,6 +4,7 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import ProspectsSync from "@/components/prospects-sync";
 import { getZoneFilters } from "@/lib/zones";
 import { getCurrentAgenceId } from "@/lib/agence";
+import { mergeProspectSuivi } from "@/lib/prospect-suivi";
 
 export type ProspectListItem = {
   id: string;
@@ -36,8 +37,7 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
 
   let query = supabase
     .from("prospects")
-    .select("id, adresse, code_postal, score, annee_construction, statut, latitude, longitude")
-    .eq("agence_id", agenceId)
+    .select("id, adresse, code_postal, score, annee_construction, latitude, longitude")
     .order("score", { ascending: false })
     .limit(500);
 
@@ -47,8 +47,6 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
   if (periode === "1960-1979") query = query.gte("annee_construction", 1961).lte("annee_construction", 1979);
   if (periode === "1980-1999") query = query.gte("annee_construction", 1980).lte("annee_construction", 1999);
   if (periode === "2000+")     query = query.gte("annee_construction", 2000);
-
-  if (statut) query = query.eq("statut", statut);
 
   const { data, error } = await query;
 
@@ -62,7 +60,21 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
     );
   }
 
-  const prospects = (data ?? []) as ProspectListItem[];
+  const prospectIds = (data ?? []).map((p) => p.id);
+  const { data: suiviData } = prospectIds.length
+    ? await supabase
+        .from("agence_prospect_suivi")
+        .select("prospect_id, statut, notes")
+        .eq("agence_id", agenceId)
+        .in("prospect_id", prospectIds)
+    : { data: [] };
+
+  let prospects = mergeProspectSuivi((data ?? []) as Omit<ProspectListItem, "statut" | "notes">[], suiviData ?? []);
+
+  // Le filtre par statut s'applique après la fusion : "statut" vient maintenant
+  // du suivi de l'agence, plus d'une colonne directe sur prospects.
+  if (statut) prospects = prospects.filter((p) => p.statut === statut);
+
   const activeFilter = periode
     ? `Période : ${PERIODE_LABELS[periode] ?? periode}`
     : statut
