@@ -4,7 +4,7 @@
 
 **Goal:** Remplacer le modèle où chaque propriété MAMH est dupliquée par agence (`prospects.agence_id`) par un modèle où `prospects` est une table partagée entre toutes les agences, et où le statut/notes commercial de chaque agence vit dans une nouvelle table `agence_prospect_suivi`. Corrige au passage le pipeline Python qui résolvait "l'agence" via `.limit(1)` sans tri.
 
-**Architecture:** Migration SQL (nouvelle table + RLS + migration des données existantes + suppression des colonnes `prospects.agence_id/statut/notes`), un module TypeScript pur pour fusionner `prospects` + `agence_prospect_suivi` en mémoire côté app, et un pipeline Python qui upsert par clé naturelle `(adresse, code_postal)` au lieu de dupliquer par agence.
+**Architecture:** Migration SQL (nouvelle table + RLS + migration des données existantes + suppression des colonnes `prospects.agence_id/statut/notes`), un module TypeScript pur pour fusionner `prospects` + `agence_prospect_suivi` en mémoire côté app, et un pipeline Python qui upsert par matricule MAMH (clé naturelle stable par unité d'évaluation) au lieu de dupliquer par agence.
 
 **Tech Stack:** Next.js 16 (App Router), TypeScript, Supabase (Postgres + RLS), Vitest, Python (pipeline de données, `supabase-py`).
 
@@ -14,9 +14,9 @@
 
 - `agence_prospect_suivi` : clé primaire composite `(agence_id, prospect_id)`, `statut` par défaut `'découvert'`.
 - `prospects` perd `agence_id`, `statut`, `notes` — devient lisible par tout utilisateur authentifié (RLS simplifiée), sans écriture directe par les utilisateurs.
-- Contrainte `unique(adresse, code_postal)` sur `prospects`, nécessaire à l'upsert du pipeline.
+- Nouvelle colonne `prospects.matricule` (text, nullable) + index unique partiel (`where matricule is not null`) — clé naturelle stable par unité d'évaluation MAMH, utilisée par l'upsert du pipeline. `prospects.id` est de type `bigint`, pas `uuid` — toute FK vers `prospects(id)` doit utiliser `bigint`.
 - Le filtrage par zone géographique (`getZoneFilters`) reste inchangé — les zones restent propres à chaque agence.
-- Hors scope (YAGNI) : assignation/verrouillage d'un prospect à une agence, score personnalisable par agence, résolution automatique de doublons d'adresse au-delà de la contrainte unique.
+- Hors scope (YAGNI) : assignation/verrouillage d'un prospect à une agence, score personnalisable par agence, résolution automatique de doublons au-delà du matricule.
 
 ## Review Focus
 
@@ -24,7 +24,7 @@
 - Deux agences distinctes ayant chacune défini un statut/notes différent sur le **même** prospect partagé ne doivent jamais voir le statut/notes de l'autre.
 - Exécuter `ingest.py` deux fois de suite sur la même zone ne doit ni dupliquer les prospects, ni effacer un statut/notes déjà saisi par une agence sur un prospect qui réapparaît dans le nouveau run.
 - Le filtre `?statut=` sur `/prospects` doit filtrer sur le statut **de l'agence courante** (post-fusion), pas sur une colonne `prospects.statut` qui n'existe plus.
-- Une correction d'adresse par le pipeline (ré-ingestion avec une adresse légèrement différente) peut faire apparaître une "nouvelle" ligne `prospects` et orpheliner l'ancien suivi — comportement accepté pour cette itération (voir §Hors scope de la spec), mais la Tâche 7 doit le documenter explicitement dans son rapport de vérification, pas le cacher.
+- Le matricule MAMH reste stable même si l'adresse textuelle est corrigée entre deux ingestions (contrairement à une clé basée sur l'adresse) — une ré-ingestion avec une adresse légèrement différente mais le même matricule doit mettre à jour la ligne existante, pas en créer une nouvelle. Si un prospect existant en base n'a pas encore de matricule (lignes créées avant la Tâche 7), une ré-ingestion qui le retrouve créera une ligne séparée au lieu de le mettre à jour — comportement accepté pour cette itération (le matricule se remplit progressivement au fil des ré-ingestions), mais la Tâche 7 doit le documenter explicitement dans son rapport de vérification, pas le cacher.
 
 ---
 
@@ -32,7 +32,11 @@
 
 Ce plan continue directement le chantier `self-service-subscription` (worktree `.worktrees/self-service-subscription`, branche du même nom) — il modifie des fichiers déjà touchés par ce chantier précédent (`dashboard/page.tsx`, `prospects/page.tsx`, `prospects/[id]/page.tsx`, `api/geocode/[id]/route.ts`). Toutes les tâches ci-dessous supposent l'état final de cette branche (après la revue finale et sa vague de correctifs), pas l'état du dépôt avant ce chantier.
 
-La migration `0005` n'a pas été vérifiée contre le schéma live avant l'écriture de ce plan (contrairement à la migration `0004` du chantier précédent, qui avait été vérifiée). **Avant la Tâche 1**, l'exécutant doit vérifier via Supabase Studio ou l'API REST qu'aucune ligne `prospects` existante n'a de doublon `(adresse, code_postal)` — sinon la contrainte `unique` de l'étape 6 de la migration échouera. S'il y a des doublons, les examiner avant de décider comment les résoudre (ne pas supprimer silencieusement).
+**Mise à jour post-écriture du plan, avant dispatch de la Tâche 1 :** le contrôleur a vérifié le schéma live et les données réelles (30 396 lignes `prospects`) avant de dispatcher ce plan. Deux corrections appliquées par rapport à la version initialement écrite (voir le ledger de ce plan pour le détail de l'investigation) :
+1. `prospects.id` est de type `bigint`, pas `uuid` — corrigé dans la migration (Tâche 1) et reflété dans les Global Constraints ci-dessus.
+2. La clé naturelle `(adresse, code_postal)` envisagée initialement est invalide : les données MAMH contiennent une ligne par unité d'évaluation (un immeuble de 44 logements partage une seule adresse civique sur 44 lignes, vérifié en direct sur un cas réel). Remplacée par le matricule MAMH (`RL0104A-D`, vérifié présent dans la source XML réelle), capturé par la Tâche 7 et contraint par un index unique partiel dans la Tâche 1.
+
+Ces deux points sont déjà intégrés dans les tâches ci-dessous — cette note est pour mémoire, aucune action supplémentaire n'est requise avant de dispatcher la Tâche 1.
 
 ---
 
@@ -46,7 +50,7 @@ La migration `0005` n'a pas été vérifiée contre le schéma live avant l'écr
 | `src/app/(app)/prospects/page.tsx` (modify) | Idem + filtre `?statut=` déplacé après la fusion |
 | `src/app/(app)/prospects/[id]/page.tsx` (modify) | Requête sans `agence_id` + fusion ; `updateProspectStatus`/`updateProspectNotes` deviennent des upserts dans `agence_prospect_suivi` |
 | `src/app/api/geocode/[id]/route.ts` (modify) | Retire la vérification `agence_id` (lecture et update) — garde l'authentification |
-| `data-pipeline/scripts/ingest.py` (modify) | Retire `agence_id`, passe du delete+insert à un nettoyage des prospects obsolètes + upsert par `(adresse, code_postal)` |
+| `data-pipeline/scripts/ingest.py` (modify) | Retire `agence_id`, capture le matricule MAMH (`RL0104A-D`), passe du delete+insert à un nettoyage des prospects obsolètes + upsert par `matricule` |
 | `data-pipeline/scripts/geocode_prospects.py` (modify) | Retire `agence_id` du payload d'upsert (déjà keyé par `id`) |
 
 ---
@@ -57,18 +61,13 @@ La migration `0005` n'a pas été vérifiée contre le schéma live avant l'écr
 - Create: `supabase/migrations/0005_prospects_partages.sql`
 
 **Interfaces:**
-- Produces: table `agence_prospect_suivi(agence_id, prospect_id, statut, notes, updated_at)`. Consommée par les Tâches 3, 4, 5.
+- Produces: table `agence_prospect_suivi(agence_id, prospect_id, statut, notes, updated_at)`, consommée par les Tâches 3, 4, 5. Nouvelle colonne `prospects.matricule` (text, nullable) + index unique partiel, consommée par la Tâche 7.
 
-- [ ] **Step 1: Vérifier l'absence de doublons `(adresse, code_postal)` sur la table live**
+- [ ] **Step 1: Contexte déjà vérifié par le contrôleur — pas de re-vérification nécessaire**
 
-Avant d'écrire quoi que ce soit, vérifier dans Supabase Studio (SQL Editor) :
-```sql
-select adresse, code_postal, count(*)
-from prospects
-group by adresse, code_postal
-having count(*) > 1;
-```
-Si des doublons existent, les documenter et décider comment les résoudre (fusionner, supprimer le plus ancien, etc.) avant de continuer — ne pas improviser une suppression dans la migration sans avoir vu les données.
+Le contrôleur a déjà vérifié le schéma live et les données avant de dispatcher cette tâche (voir le ledger de ce plan) :
+- `prospects.id` est de type **`bigint`** (pas `uuid` comme les autres tables du projet) — c'est pris en compte dans le SQL ci-dessous.
+- La clé naturelle `(adresse, code_postal)` a été abandonnée : les données MAMH contiennent une ligne par **unité d'évaluation**, pas par bâtiment (un immeuble de 44 logements a 44 lignes partageant la même adresse civique). La vraie clé stable est le **matricule** MAMH (champ `RL0104A-D` de la source XML, encore non capturé par le pipeline — ajouté à la Tâche 7). Une nouvelle colonne `prospects.matricule` est ajoutée ci-dessous ; aucune valeur n'y sera présente avant que la Tâche 7 soit déployée et qu'un run du pipeline l'alimente — c'est attendu, la colonne est nullable pour cette raison.
 
 - [ ] **Step 2: Écrire la migration**
 
@@ -78,7 +77,7 @@ Si des doublons existent, les documenter et décider comment les résoudre (fusi
 -- 1. Nouvelle table de suivi par agence
 create table agence_prospect_suivi (
   agence_id   uuid not null references agences(id),
-  prospect_id uuid not null references prospects(id) on delete cascade,
+  prospect_id bigint not null references prospects(id) on delete cascade,
   statut      text not null default 'découvert',
   notes       text,
   updated_at  timestamptz not null default now(),
@@ -121,9 +120,15 @@ alter table prospects
   drop column if exists statut,
   drop column if exists notes;
 
--- 6. Contrainte d'unicité pour permettre l'upsert du pipeline par clé naturelle
+-- 6. Nouvelle colonne matricule — clé naturelle stable (une ligne par unité d'évaluation MAMH)
 alter table prospects
-  add constraint prospects_adresse_code_postal_key unique (adresse, code_postal);
+  add column if not exists matricule text;
+
+-- Contrainte d'unicité partielle : ignore les lignes existantes sans matricule
+-- (tant que la Tâche 7 n'a pas encore été déployée et n'a pas rempli la colonne).
+-- Une fois que toutes les lignes ont un matricule, cette contrainte peut être
+-- resserrée en NOT NULL + unique simple dans une migration ultérieure.
+create unique index prospects_matricule_key on prospects (matricule) where matricule is not null;
 ```
 
 - [ ] **Step 3: Ne PAS appliquer à la base live**
@@ -788,55 +793,88 @@ git commit -m "fix(prospects): retire la verification agence_id obsolete du geoc
 
 ---
 
-### Task 7: Pipeline Python — retire agence_id, upsert par clé naturelle
+### Task 7: Pipeline Python — retire agence_id, capture le matricule MAMH, upsert par clé stable
 
 **Files:**
 - Modify: `data-pipeline/scripts/ingest.py`
 - Modify: `data-pipeline/scripts/geocode_prospects.py`
 
 **Interfaces:**
-- Consumes: aucune (script autonome)
+- Consumes: colonne `prospects.matricule` (Tâche 1)
 
-- [ ] **Step 1: Retirer `agence_id` de `ingest.py`**
+**Contexte vérifié par le contrôleur (voir le ledger de ce plan) :** le XML source MAMH (confirmé sur un échantillon réel de `https://mamh.gouv.qc.ca/role/RM66023.xml`, Montréal) a, pour chaque `<RLUEx>` (unité d'évaluation), un bloc `<RL0104>` avec 4 enfants texte `RL0104A`, `RL0104B`, `RL0104C`, `RL0104D` — c'est le numéro de matricule complet de l'unité, présent avant même `RL0105A` (le CUBF déjà lu par le code existant). C'est la clé stable et unique par unité d'évaluation (contrairement à l'adresse civique, partagée par toutes les unités d'un même immeuble).
 
-Dans `data-pipeline/scripts/ingest.py` :
+- [ ] **Step 1: Capturer le matricule dans `_parse_mamh_xml`**
 
-1. Retirer `"agence_id"` de la liste `PROSPECTS_COLS` (ligne 105) :
+Dans `data-pipeline/scripts/ingest.py`, repérer la ligne `rec: dict = {"code_postal": code_postal}` (dans la boucle `for unite in root.findall("RLUEx"):`, juste après le filtre CUBF résidentiel) et ajouter juste après :
+
+```python
+        rec: dict = {"code_postal": code_postal}
+
+        # Matricule — identifiant stable par unité d'évaluation (clé d'upsert)
+        rl0104 = unite.find("RL0104")
+        if rl0104 is not None:
+            parts = [
+                rl0104.findtext("RL0104A", "").strip(),
+                rl0104.findtext("RL0104B", "").strip(),
+                rl0104.findtext("RL0104C", "").strip(),
+                rl0104.findtext("RL0104D", "").strip(),
+            ]
+            if all(parts):
+                rec["matricule"] = "-".join(parts)
+```
+
+(Le reste de la fonction, qui lit `RL0101` pour l'adresse etc., reste inchangé et vient après cet ajout.)
+
+- [ ] **Step 2: Ajouter `matricule` à `PROSPECTS_COLS` et retirer `agence_id`**
+
 ```python
 PROSPECTS_COLS = [
-    "code_postal", "adresse",
+    "code_postal", "adresse", "matricule",
     "annee_construction", "evaluation_municipale", "type_immeuble", "nb_logements",
     "latitude", "longitude",
     "annees_detention", "ratio_evaluation_marche", "is_societe", "score",
 ]
 ```
 
-2. Supprimer entièrement la fonction `get_agence_id()` (lignes 534-538).
+- [ ] **Step 3: Retirer `agence_id` de `ingest()` et upserter par `matricule`**
 
-3. Dans `ingest()`, supprimer la ligne `agence_id = get_agence_id()` et la ligne `df["agence_id"] = agence_id`.
+1. Supprimer entièrement la fonction `get_agence_id()` (lignes 534-538).
+
+2. Dans `ingest()`, supprimer la ligne `agence_id = get_agence_id()` et la ligne `df["agence_id"] = agence_id`.
+
+3. Avant l'upsert, filtrer les lignes qui n'ont pas de matricule (ne peuvent pas être upsertées de façon idempotente — les garder quand même en base via un simple insert séparé serait une option, mais hors scope ici : les logger et les exclure du traitement principal) :
+
+```python
+    has_matricule = [r for r in records if r.get("matricule")]
+    missing_matricule = len(records) - len(has_matricule)
+    if missing_matricule:
+        print(f"[ingest] {missing_matricule} propriétés sans matricule — ignorées (pas de clé stable pour l'upsert)")
+```
 
 4. Remplacer le bloc de suppression/insertion (le `delete_q`/`delete_q.execute()`/`supa.table("prospects").insert(records).execute()` final) par :
 
 ```python
     # Identifier les prospects obsolètes pour cette zone (disparus de la source MAMH)
-    existing_q = supa.table("prospects").select("id, adresse, code_postal")
+    existing_q = supa.table("prospects").select("id, matricule")
     if code_geo:
         existing_q = existing_q.eq("source_code_geo", str(code_geo))
     else:
         existing_q = existing_q.eq("code_postal", code_postal)
     existing = existing_q.execute().data or []
 
-    new_keys = {(r["adresse"], r["code_postal"]) for r in records}
-    stale_ids = [r["id"] for r in existing if (r["adresse"], r["code_postal"]) not in new_keys]
+    new_matricules = {r["matricule"] for r in has_matricule}
+    stale_ids = [r["id"] for r in existing if r["matricule"] and r["matricule"] not in new_matricules]
 
     if stale_ids:
         supa.table("prospects").delete().in_("id", stale_ids).execute()
 
-    supa.table("prospects").upsert(records, on_conflict="adresse,code_postal").execute()
-    print(f"Upserted {len(records)} prospects for zone {code_postal} (code_geo={code_geo}), removed {len(stale_ids)} stale")
+    if has_matricule:
+        supa.table("prospects").upsert(has_matricule, on_conflict="matricule").execute()
+    print(f"Upserted {len(has_matricule)} prospects for zone {code_postal} (code_geo={code_geo}), removed {len(stale_ids)} stale, {missing_matricule} skipped (no matricule)")
 ```
 
-- [ ] **Step 2: Retirer `agence_id` de `geocode_prospects.py`**
+- [ ] **Step 4: Retirer `agence_id` de `geocode_prospects.py`**
 
 Dans `data-pipeline/scripts/geocode_prospects.py` :
 
@@ -859,18 +897,19 @@ par :
 
 (L'upsert reste `on_conflict="id"`, inchangé — seul le payload perd `agence_id`.)
 
-- [ ] **Step 3: Vérification manuelle**
+- [ ] **Step 5: Vérification manuelle**
 
 Ce pipeline n'a pas de suite de tests automatisés (aucun framework Python de test dans ce projet — hors scope d'en introduire un ici). Vérifier à la place :
 
 1. Lire `ingest.py` et `geocode_prospects.py` en entier une fois de plus pour confirmer qu'aucune référence à `agence_id` ne subsiste (`grep -n "agence_id" data-pipeline/scripts/ingest.py data-pipeline/scripts/geocode_prospects.py` doit ne rien retourner).
-2. Si un environnement Python avec les dépendances du projet et des identifiants Supabase de test est disponible, exécuter `python ingest.py --zone "H2S" --code-geo 66023 --no-geocode` deux fois de suite sur la même zone, et confirmer dans Supabase Studio que : (a) le nombre de lignes `prospects` pour cette zone ne double pas entre les deux runs, (b) une ligne `agence_prospect_suivi` créée manuellement sur un prospect de cette zone entre les deux runs survit au second run (même `prospect_id`). Si cet environnement n'est pas disponible dans le contexte d'exécution de cette tâche, documenter clairement dans le rapport que cette vérification reste à faire par un humain avec accès au pipeline Python et à des identifiants Supabase.
+2. Confirmer que le bloc d'extraction du matricule (Step 1) est bien positionné à l'intérieur de la boucle `for unite in root.findall("RLUEx"):`, après le filtre CUBF résidentiel et avant la lecture de l'adresse (`RL0101`) — pas en dehors de la boucle.
+3. Si un environnement Python avec les dépendances du projet et des identifiants Supabase de test est disponible, exécuter `python ingest.py --zone "H2S" --code-geo 66023 --no-geocode` deux fois de suite sur la même zone, et confirmer dans Supabase Studio que : (a) le nombre de lignes `prospects` pour cette zone ne double pas entre les deux runs, (b) les lignes insérées ont bien une valeur `matricule` non nulle, (c) une ligne `agence_prospect_suivi` créée manuellement sur un prospect de cette zone entre les deux runs survit au second run (même `prospect_id`). Si cet environnement n'est pas disponible dans le contexte d'exécution de cette tâche, documenter clairement dans le rapport que cette vérification reste à faire par un humain avec accès au pipeline Python et à des identifiants Supabase.
 
-- [ ] **Step 4: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
 git add data-pipeline/scripts/ingest.py data-pipeline/scripts/geocode_prospects.py
-git commit -m "fix(pipeline): retire agence_id, upsert par cle naturelle (adresse, code_postal)"
+git commit -m "fix(pipeline): retire agence_id, capture le matricule MAMH, upsert par matricule"
 ```
 
 ---
@@ -883,4 +922,6 @@ git commit -m "fix(pipeline): retire agence_id, upsert par cle naturelle (adress
 
 **Cohérence des types :** `SuiviRow` (Tâche 2) utilisé identiquement dans les Tâches 3, 4, 5. `mergeProspectSuivi` a la même signature partout où elle est appelée. La forme retournée (`T & { statut: string; notes: string | null }`) correspond à ce que chaque page attendait déjà de ses anciens types (`ProspectRow`, `ProspectListItem`, `ProspectDetail`), donc le JSX existant de chaque page continue de fonctionner sans modification au-delà de la Tâche 5.
 
-**Review Focus :** les 5 points listés en tête de ce plan sont chacun couverts par une vérification explicite dans la tâche propriétaire (statut par défaut → Tâches 2/3/4/5 ; isolation entre agences → Tâches 3/5 ; idempotence du pipeline → Tâche 7 ; filtre `?statut=` post-fusion → Tâche 4 ; dérive d'adresse documentée, pas cachée → Tâche 7 Step 3).
+**Review Focus :** les 5 points listés en tête de ce plan sont chacun couverts par une vérification explicite dans la tâche propriétaire (statut par défaut → Tâches 2/3/4/5 ; isolation entre agences → Tâches 3/5 ; idempotence du pipeline → Tâche 7 ; filtre `?statut=` post-fusion → Tâche 4 ; stabilité du matricule face aux lignes historiques sans matricule, documentée pas cachée → Tâche 7 Step 5).
+
+**Mise à jour post-écriture (avant dispatch) :** le contrôleur a corrigé deux défauts trouvés en vérifiant le schéma et les données live juste avant de dispatcher la Tâche 1 — voir la note "Mise à jour post-écriture du plan" plus haut et le ledger de ce plan pour le détail complet. `prospects.id` est `bigint` (pas `uuid`) et la clé naturelle d'upsert est le matricule MAMH (pas `(adresse, code_postal)`, invalide pour des données à une ligne par unité d'évaluation). Les Tâches 1 et 7 ci-dessus reflètent déjà la version corrigée.

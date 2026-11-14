@@ -5,6 +5,8 @@
 **Branche :** `self-service-subscription` (continuation du chantier d'inscription self-service)
 **Portée :** Remplacer le modèle actuel où chaque propriété MAMH est dupliquée une fois par agence (`prospects.agence_id`) par un modèle où les données de propriété sont partagées entre toutes les agences, et où seul le suivi commercial (statut, notes) est propre à chaque agence.
 
+> **Amendement (2026-11-14, avant implémentation) :** cette spec approuvée proposait initialement `(adresse, code_postal)` comme clé naturelle pour l'upsert du pipeline. Vérification contre les données live (30 396 lignes) et la source XML MAMH réelle a montré que cette clé est invalide : les données MAMH contiennent une ligne par *unité d'évaluation*, pas par bâtiment (un immeuble de 44 logements partage une seule adresse civique sur 44 lignes). La clé a été remplacée par le matricule MAMH (`RL0104A-D`, présent dans la source XML), et `prospects.id` a été corrigé de `uuid` à `bigint` (type réel de la colonne). Le plan d'implémentation (`docs/superpowers/plans/2026-11-14-prospects-partages.md`) et son ledger documentent la correction complète ; cette spec n'est pas réécrite rétroactivement pour garder une trace de ce qui a été initialement approuvé.
+
 ---
 
 ## Contexte
