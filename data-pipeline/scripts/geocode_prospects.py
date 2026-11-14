@@ -167,10 +167,6 @@ def process_batch(
     if not prospects:
         return 0, 0, True  # Plus rien à traiter
 
-    # Récupérer agence_id une seule fois — requis pour que le upsert ne viole pas NOT NULL
-    agence_result = supa.table("agences").select("id").limit(1).single().execute()
-    agence_id = agence_result.data["id"]
-
     geocoded = 0
     skipped  = 0
     pending_upsert: list[dict] = []  # accumulés, envoyés en un seul appel Supabase
@@ -191,8 +187,7 @@ def process_batch(
         if lat is not None:
             # code_postal : priorité au code Nominatim, sinon garder la valeur existante
             cp = postal or p.get("code_postal") or ""
-            row: dict = {"id": p["id"], "agence_id": agence_id,
-                         "latitude": lat, "longitude": lon, "code_postal": cp}
+            row: dict = {"id": p["id"], "latitude": lat, "longitude": lon, "code_postal": cp}
             pending_upsert.append(row)
             geocoded += 1
 

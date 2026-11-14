@@ -102,7 +102,7 @@ PROSPECT_SCHEMA = DataFrameSchema(
 )
 
 PROSPECTS_COLS = [
-    "agence_id", "code_postal", "adresse",
+    "code_postal", "adresse", "matricule",
     "annee_construction", "evaluation_municipale", "type_immeuble", "nb_logements",
     "latitude", "longitude",
     "annees_detention", "ratio_evaluation_marche", "is_societe", "score",
@@ -183,6 +183,18 @@ def _parse_mamh_xml(xml_bytes: bytes, code_postal: str) -> pd.DataFrame:
             continue
 
         rec: dict = {"code_postal": code_postal}
+
+        # Matricule — identifiant stable par unité d'évaluation (clé d'upsert)
+        rl0104 = unite.find("RL0104")
+        if rl0104 is not None:
+            parts = [
+                rl0104.findtext("RL0104A", "").strip(),
+                rl0104.findtext("RL0104B", "").strip(),
+                rl0104.findtext("RL0104C", "").strip(),
+                rl0104.findtext("RL0104D", "").strip(),
+            ]
+            if all(parts):
+                rec["matricule"] = "-".join(parts)
 
         # Adresse
         rl0101 = unite.find("RL0101")
@@ -531,16 +543,8 @@ def exclude_non_residential(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def get_agence_id() -> str:
-    result = _get_supa().table("agences").select("id").limit(1).execute()
-    if not result.data:
-        raise RuntimeError("Aucune agence trouvée dans la base. Crée-en une d'abord.")
-    return result.data[0]["id"]
-
-
 def ingest(code_postal: str, code_geo: str | None = None, no_geocode: bool = False):
     supa = _get_supa()
-    agence_id = get_agence_id()
     df = join_all(code_postal, code_geo)
 
     # Filtrer AVANT le géocodage — évite de géocoder des milliers de propriétés
@@ -554,7 +558,6 @@ def ingest(code_postal: str, code_geo: str | None = None, no_geocode: bool = Fal
         print(f"[ingest] Géocodage des adresses ({len(df)} propriétés) via Nominatim — ville: {ville}")
         df = geocode_dataframe(df, ville)
 
-    df["agence_id"] = agence_id
     df["source_code_geo"] = str(code_geo) if code_geo else None
 
     # Couche géographique
@@ -579,17 +582,28 @@ def ingest(code_postal: str, code_geo: str | None = None, no_geocode: bool = Fal
     cols = [c for c in PROSPECTS_COLS + ["source_code_geo", "municipalite", "region_administrative", "mrc"] if c in df.columns]
     records = json.loads(df[cols].to_json(orient="records"))
 
-    # Supprimer les anciens enregistrements pour cette municipalité (par source_code_geo)
-    # Si pas de code_geo, fallback sur le label de zone (code_postal)
-    delete_q = supa.table("prospects").delete().eq("agence_id", agence_id)
-    if code_geo:
-        delete_q = delete_q.eq("source_code_geo", str(code_geo))
-    else:
-        delete_q = delete_q.eq("code_postal", code_postal)
-    delete_q.execute()
+    has_matricule = [r for r in records if r.get("matricule")]
+    missing_matricule = len(records) - len(has_matricule)
+    if missing_matricule:
+        print(f"[ingest] {missing_matricule} propriétés sans matricule — ignorées (pas de clé stable pour l'upsert)")
 
-    supa.table("prospects").insert(records).execute()
-    print(f"Inserted {len(records)} prospects for zone {code_postal} (code_geo={code_geo})")
+    # Identifier les prospects obsolètes pour cette zone (disparus de la source MAMH)
+    existing_q = supa.table("prospects").select("id, matricule")
+    if code_geo:
+        existing_q = existing_q.eq("source_code_geo", str(code_geo))
+    else:
+        existing_q = existing_q.eq("code_postal", code_postal)
+    existing = existing_q.execute().data or []
+
+    new_matricules = {r["matricule"] for r in has_matricule}
+    stale_ids = [r["id"] for r in existing if r["matricule"] and r["matricule"] not in new_matricules]
+
+    if stale_ids:
+        supa.table("prospects").delete().in_("id", stale_ids).execute()
+
+    if has_matricule:
+        supa.table("prospects").upsert(has_matricule, on_conflict="matricule").execute()
+    print(f"Upserted {len(has_matricule)} prospects for zone {code_postal} (code_geo={code_geo}), removed {len(stale_ids)} stale, {missing_matricule} skipped (no matricule)")
 
 
 if __name__ == "__main__":
