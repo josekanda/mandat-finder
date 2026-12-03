@@ -71,7 +71,11 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
   if (periode === "1980-1999") query = query.gte("annee_construction", 1980).lte("annee_construction", 1999);
   if (periode === "2000+")     query = query.gte("annee_construction", 2000);
 
-  const { data, error } = await query;
+  // .in("id", []) sur un tableau vide est rejeté par PostgREST — on court-circuite
+  // avant d'exécuter la requête quand aucun prospect n'a ce statut pour l'agence.
+  const { data, error } = statut && (statutProspectIds ?? []).length === 0
+    ? { data: [], error: null }
+    : await query;
 
   if (error) {
     return (
