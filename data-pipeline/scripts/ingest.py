@@ -491,6 +491,22 @@ def normalize_and_join(mamh: pd.DataFrame, cad: pd.DataFrame, trans: pd.DataFram
     else:
         df["ratio_evaluation_marche"] = 0.0
 
+    # Dédoublonnage par matricule : une source avec plusieurs lignes partageant
+    # le même matricule (ex: via le merge) ferait échouer l'upsert Postgres
+    # ("cannot affect row a second time"). pandas traite plusieurs matricules
+    # manquants (NaN) comme des doublons entre eux (vérifié empiriquement) —
+    # on ne dédoublonne donc que le sous-ensemble à matricule renseigné, et on
+    # laisse les lignes sans matricule intactes.
+    if "matricule" in df.columns:
+        has_mat = df["matricule"].notna() & (df["matricule"].astype(str).str.strip() != "")
+        df = pd.concat(
+            [
+                df[has_mat].drop_duplicates(subset="matricule", keep="first"),
+                df[~has_mat],
+            ],
+            ignore_index=True,
+        )
+
     return df
 
 
@@ -547,6 +563,14 @@ def ingest(code_postal: str, code_geo: str | None = None, no_geocode: bool = Fal
     supa = _get_supa()
     df = join_all(code_postal, code_geo)
 
+    if df.empty:
+        # Échec total de la source (réseau, zone introuvable) : df n'a même pas
+        # de colonnes. Abandonner proprement ici plutôt que de laisser planter
+        # plus loin (df["adresse"]) — dans les deux cas aucune suppression
+        # n'a lieu, mais on veut un message clair plutôt qu'une trace d'erreur.
+        print("[ingest] 0 propriétés récupérées pour cette zone (échec de la source ou zone vide) — run abandonné, aucune suppression effectuée")
+        return
+
     # Filtrer AVANT le géocodage — évite de géocoder des milliers de propriétés
     # qui seront de toute façon écartées (commercial, industriel, doublons)
     df = flag_duplicate_addresses(df)
@@ -587,6 +611,13 @@ def ingest(code_postal: str, code_geo: str | None = None, no_geocode: bool = Fal
     if missing_matricule:
         print(f"[ingest] {missing_matricule} propriétés sans matricule — ignorées (pas de clé stable pour l'upsert)")
 
+    if not has_matricule:
+        # Aucun matricule exploitable dans cette run (échec réseau/parse en amont,
+        # ou zone sans RL0104) : ne rien supprimer ni upserter, laisser les
+        # prospects existants (et leur suivi par agence) intacts.
+        print("[ingest] 0 matricules extraits pour cette zone — run abandonné, aucune suppression effectuée")
+        return
+
     # Identifier les prospects obsolètes pour cette zone (disparus de la source MAMH)
     existing: list[dict] = []
     page_size = 1000
@@ -605,12 +636,19 @@ def ingest(code_postal: str, code_geo: str | None = None, no_geocode: bool = Fal
 
     new_matricules = {r["matricule"] for r in has_matricule}
     stale_ids = [r["id"] for r in existing if r["matricule"] and r["matricule"] not in new_matricules]
+    if missing_matricule == 0:
+        # L'extraction de cette run est complète pour la zone (aucun record source
+        # sans matricule) : on peut purger sans risque les anciennes lignes
+        # pré-migration (matricule IS NULL) — leur suivi (agence_prospect_suivi)
+        # est cascade-supprimé avec elles. Si missing_matricule > 0, on ne touche
+        # pas à ces lignes ambiguës : le nouvel ensemble n'est peut-être pas un
+        # remplacement complet de la zone.
+        stale_ids += [r["id"] for r in existing if not r["matricule"]]
 
     if stale_ids:
         supa.table("prospects").delete().in_("id", stale_ids).execute()
 
-    if has_matricule:
-        supa.table("prospects").upsert(has_matricule, on_conflict="matricule").execute()
+    supa.table("prospects").upsert(has_matricule, on_conflict="matricule").execute()
     print(f"Upserted {len(has_matricule)} prospects for zone {code_postal} (code_geo={code_geo}), removed {len(stale_ids)} stale, {missing_matricule} skipped (no matricule)")
 
 

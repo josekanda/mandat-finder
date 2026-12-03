@@ -50,8 +50,9 @@ alter table prospects
 alter table prospects
   add column if not exists matricule text;
 
--- Contrainte d'unicité partielle : ignore les lignes existantes sans matricule
--- (tant que la Tâche 7 n'a pas encore été déployée et n'a pas rempli la colonne).
--- Une fois que toutes les lignes ont un matricule, cette contrainte peut être
--- resserrée en NOT NULL + unique simple dans une migration ultérieure.
-create unique index prospects_matricule_key on prospects (matricule) where matricule is not null;
+-- Contrainte d'unicité simple (pas un index partiel) : PostgREST compile
+-- on_conflict="matricule" en ON CONFLICT (matricule) sans clause WHERE, ce que
+-- Postgres ne peut pas faire correspondre à un index partiel (erreur 42P10).
+-- Les lignes existantes avec matricule IS NULL ne sont pas affectées : Postgres
+-- traite les NULL comme distincts les uns des autres sous une contrainte unique.
+alter table prospects add constraint prospects_matricule_key unique (matricule);

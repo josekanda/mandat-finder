@@ -35,15 +35,32 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
   const supabase = createServiceClient();
   const zoneFilters = await getZoneFilters(agenceId);
 
+  // Le statut vient du suivi par agence, plus d'une colonne directe sur prospects.
+  // Si on filtrait par statut après avoir chargé "prospects" sans bornes fiables,
+  // on risquerait de rater des correspondances au-delà du plafond par défaut
+  // (~1000 lignes) de Supabase. On résout donc d'abord les prospect_id
+  // correspondants dans agence_prospect_suivi — un ensemble petit et borné —
+  // puis on filtre "prospects" avec .in("id", ...).
+  let statutProspectIds: string[] | null = null;
+  if (statut) {
+    const { data: matches, error: matchesError } = await supabase
+      .from("agence_prospect_suivi")
+      .select("prospect_id")
+      .eq("agence_id", agenceId)
+      .eq("statut", statut);
+
+    if (matchesError) console.error("Erreur lors du chargement du suivi des prospects:", matchesError);
+    statutProspectIds = (matches ?? []).map((m) => m.prospect_id);
+  }
+
   let query = supabase
     .from("prospects")
     .select("id, adresse, code_postal, score, annee_construction, latitude, longitude")
     .order("score", { ascending: false });
 
-  // Sans filtre statut, on plafonne la requête à 500. Avec filtre statut, le statut
-  // vient du suivi (filtré en JS après fusion) : on récupère tout le pool filtré par
-  // zone/période pour ne pas perdre de correspondances, puis on plafonne après filtrage.
-  if (!statut) {
+  if (statut) {
+    query = query.in("id", statutProspectIds ?? []);
+  } else {
     query = query.limit(500);
   }
 
@@ -81,9 +98,9 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
 
   let prospects = mergeProspectSuivi((data ?? []) as Omit<ProspectListItem, "statut" | "notes">[], suiviData ?? []);
 
-  // Le filtre par statut s'applique après la fusion : "statut" vient maintenant
-  // du suivi de l'agence, plus d'une colonne directe sur prospects.
-  if (statut) prospects = prospects.filter((p) => p.statut === statut).slice(0, 500);
+  // Le set correspondant au statut vient déjà d'agence_prospect_suivi (borné),
+  // donc .in("id", ...) a déjà fait le filtrage — on ne fait que plafonner.
+  if (statut) prospects = prospects.slice(0, 500);
 
   const activeFilter = periode
     ? `Période : ${PERIODE_LABELS[periode] ?? periode}`

@@ -200,10 +200,19 @@ def process_batch(
             pct = round(total_done / (session_total + i) * 100) if (session_total + i) > 0 else 0
             print(f"\n  → {total_done} géocodés ({pct}% de succès) | {len(skip_ids)} IDs tentés")
 
-    # Un seul appel Supabase pour tout le lot — élimine les déconnexions en cours de batch
+    # Mise à jour ligne par ligne (plutôt qu'un upsert groupé) — un UPDATE sur des
+    # colonnes nommées via .eq("id", ...) n'a jamais besoin de satisfaire les
+    # contraintes NOT NULL des colonnes qu'il ne touche pas, contrairement à un
+    # upsert qui peut tenter un chemin INSERT. Même pattern que
+    # src/app/api/geocode/[id]/route.ts.
     if pending_upsert and not dry_run:
         supa = _make_supa()
-        supa.table("prospects").upsert(pending_upsert, on_conflict="id").execute()
+        for row in pending_upsert:
+            supa.table("prospects").update({
+                "latitude": row["latitude"],
+                "longitude": row["longitude"],
+                "code_postal": row["code_postal"],
+            }).eq("id", row["id"]).execute()
 
     _save_cache(cache)
     _save_skip(skip_ids)
