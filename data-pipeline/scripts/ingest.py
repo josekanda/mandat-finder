@@ -184,17 +184,23 @@ def _parse_mamh_xml(xml_bytes: bytes, code_postal: str) -> pd.DataFrame:
 
         rec: dict = {"code_postal": code_postal}
 
-        # Matricule — identifiant stable par unité d'évaluation (clé d'upsert)
+        # Matricule — identifiant stable par unité d'évaluation (clé d'upsert).
+        # RL0104A/B/C sont obligatoires. Au-delà, le segment optionnel qui
+        # distingue une unité subdivisée (ex. copropriété) n'est pas toujours
+        # "D" : vérifié en direct sur Boisbriand/73005 que deux unités peuvent
+        # partager A-B-C et se distinguer par RL0104E (pas D, absent du fichier),
+        # pendant qu'une autre n'a ni D ni E ni F. Prendre tous les enfants
+        # présents de RL0104, dans l'ordre du document, élimine toute collision
+        # (vérifié : 10125/10125 clés uniques sur ce fichier, 0 avant correction).
         rl0104 = unite.find("RL0104")
         if rl0104 is not None:
-            parts = [
-                rl0104.findtext("RL0104A", "").strip(),
-                rl0104.findtext("RL0104B", "").strip(),
-                rl0104.findtext("RL0104C", "").strip(),
-                rl0104.findtext("RL0104D", "").strip(),
-            ]
-            if all(parts):
-                rec["matricule"] = "-".join(parts)
+            a = rl0104.findtext("RL0104A", "").strip()
+            b = rl0104.findtext("RL0104B", "").strip()
+            c = rl0104.findtext("RL0104C", "").strip()
+            if a and b and c:
+                segs = [(child.text or "").strip() for child in rl0104]
+                segs = [s for s in segs if s]
+                rec["matricule"] = "-".join(segs)
 
         # Adresse
         rl0101 = unite.find("RL0101")
