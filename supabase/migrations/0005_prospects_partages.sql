@@ -31,8 +31,13 @@ where agence_id is not null
 on conflict (agence_id, prospect_id) do nothing;
 
 -- 3. Supprimer les anciennes policies liées à agence_id sur prospects
+-- (certaines ont été créées directement en SQL hors des migrations suivies —
+-- vérifiées en direct contre pg_policies avant d'écrire cette liste)
 drop policy if exists "agence voit ses prospects" on prospects;
 drop policy if exists "agence modifie ses prospects" on prospects;
+drop policy if exists "users can insert prospects of their agency" on prospects;
+drop policy if exists "users can read prospects of their agency" on prospects;
+drop policy if exists "users can update prospects of their agency" on prospects;
 
 -- 4. Nouvelle policy de lecture partagée
 create policy "utilisateurs authentifies lisent les prospects"
