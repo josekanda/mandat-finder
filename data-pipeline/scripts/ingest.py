@@ -530,15 +530,15 @@ def score_row(row) -> int:
     if annee is not None and annee <= 1960:
         s += 40
     if (row.get("annees_detention") or 0) > 15:
-        s += 30
-    if (row.get("evaluation_municipale") or 0) >= 500_000:
-        s += 10
+        s += 25
+    if (row.get("ratio_evaluation_marche") or 0) > 1.0:
+        s += 15
     if row.get("is_societe"):
         s += 10
     nb = row.get("nb_logements") or 0
     if 2 <= nb <= 6:
         s += 10
-    return s
+    return min(s, 100)
 
 
 def flag_duplicate_addresses(df: pd.DataFrame) -> pd.DataFrame:
