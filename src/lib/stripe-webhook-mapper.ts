@@ -29,6 +29,11 @@ export function mapStripeEventToAgenceUpdate(event: Stripe.Event): AgenceUpdate 
         },
       };
     }
+    // "created" traité comme "updated" : checkout.session.completed fixe toujours
+    // subscription_status="trialing", ce qui est faux pour un réabonnement sans
+    // essai (resubscribe) — ce cas corrige le statut dès la création réelle de
+    // l'abonnement plutôt que d'attendre un futur événement "updated".
+    case "customer.subscription.created":
     case "customer.subscription.updated": {
       const sub = event.data.object as Stripe.Subscription;
       const update: Record<string, unknown> = {

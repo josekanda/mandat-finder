@@ -39,6 +39,13 @@ describe("mapStripeEventToAgenceUpdate", () => {
     expect(mapStripeEventToAgenceUpdate(event)).toBeNull();
   });
 
+  it("customer.subscription.created → traité comme updated (réabonnement sans essai)", () => {
+    const event = fakeEvent("customer.subscription.created", fakeSubscription({ status: "active" }));
+    expect(mapStripeEventToAgenceUpdate(event)).toEqual({
+      matchBy: "stripe_customer_id", matchValue: "cus_1", update: { subscription_status: "active" },
+    });
+  });
+
   it("customer.subscription.updated → met à jour le statut, matché par stripe_customer_id", () => {
     const event = fakeEvent("customer.subscription.updated", fakeSubscription({ status: "active" }));
     expect(mapStripeEventToAgenceUpdate(event)).toEqual({

@@ -21,11 +21,11 @@ export async function getCurrentAgenceId(supabase: SupabaseClient): Promise<stri
 // agenceId doit provenir de getCurrentAgenceId() pour l'utilisateur authentifié — jamais d'une entrée non vérifiée (cette fonction utilise le client service, qui contourne RLS).
 export async function getAgenceBillingInfo(
   agenceId: string
-): Promise<{ subscriptionStatus: SubscriptionStatus | null; zoneLimit: number | null } | null> {
+): Promise<{ subscriptionStatus: SubscriptionStatus | null; zoneLimit: number | null; plan: string | null } | null> {
   const supabaseAdmin = createServiceClient();
   const { data, error } = await supabaseAdmin
     .from("agences")
-    .select("subscription_status, zone_limit")
+    .select("subscription_status, zone_limit, plan")
     .eq("id", agenceId)
     .single();
 
@@ -37,5 +37,6 @@ export async function getAgenceBillingInfo(
   return {
     subscriptionStatus: data.subscription_status as SubscriptionStatus | null,
     zoneLimit: data.zone_limit as number | null,
+    plan: data.plan as string | null,
   };
 }

@@ -58,11 +58,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {showBillingBanner && (
         <div className="flex items-center justify-center gap-3 border-b border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-400">
           <span>Votre abonnement n&apos;est plus actif — accès en lecture seule.</span>
-          <form action={openBillingPortal}>
-            <button type="submit" className="underline underline-offset-2 hover:text-amber-300">
-              Mettre à jour mon paiement
-            </button>
-          </form>
+          {billing?.subscriptionStatus === "canceled" ? (
+            <Link href="/resubscribe" className="underline underline-offset-2 hover:text-amber-300">
+              Réabonner mon agence
+            </Link>
+          ) : (
+            <form action={openBillingPortal}>
+              <button type="submit" className="underline underline-offset-2 hover:text-amber-300">
+                Mettre à jour mon paiement
+              </button>
+            </form>
+          )}
         </div>
       )}
       <div className="mx-auto flex min-h-screen max-w-[1600px]">

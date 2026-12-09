@@ -21,6 +21,7 @@ export async function signup(formData: FormData) {
   const { data: signUpData, error: signUpError } = await supabase.auth.signUp({ email, password });
 
   if (signUpError || !signUpData.user) {
+    console.error("Signup: échec auth.signUp", signUpError);
     redirect(`/signup?error=signup_failed`);
   }
 
@@ -60,7 +61,8 @@ export async function signup(formData: FormData) {
         siteUrl,
       })
     );
-  } catch {
+  } catch (checkoutError) {
+    console.error("Signup: échec création session Stripe", checkoutError);
     redirect("/signup?error=checkout_failed");
   }
 

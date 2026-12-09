@@ -31,4 +31,18 @@ describe("buildCheckoutSessionParams", () => {
     });
     expect(params.line_items?.[0]).toEqual({ price: "price_pro_test", quantity: 1 });
   });
+
+  it("réabonnement (trialDays: 0) → aucun essai gratuit, cancel_url personnalisée", () => {
+    const params = buildCheckoutSessionParams({
+      plan: "starter",
+      agenceId: "agence-1",
+      customerEmail: "test@exemple.ca",
+      siteUrl: "https://example.vercel.app",
+      trialDays: 0,
+      cancelUrl: "https://example.vercel.app/resubscribe?error=checkout_cancelled",
+    });
+
+    expect(params.subscription_data?.trial_period_days).toBeUndefined();
+    expect(params.cancel_url).toBe("https://example.vercel.app/resubscribe?error=checkout_cancelled");
+  });
 });
