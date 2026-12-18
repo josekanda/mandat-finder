@@ -74,7 +74,7 @@ export default function HomePage() {
               Se connecter
             </Link>
             <Link
-              href="/login"
+              href="/signup"
               className="rounded-xl px-4 py-2 text-sm font-semibold text-black transition hover:opacity-90"
               style={{ background: "linear-gradient(135deg, #C9A84C, #A07830)" }}
             >
@@ -375,7 +375,7 @@ export default function HomePage() {
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
-                href="/login"
+                href="/signup"
                 className="rounded-xl px-5 py-3 text-sm font-semibold text-black transition hover:opacity-90"
                 style={{ background: "#C9A84C" }}
               >
