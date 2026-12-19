@@ -21,33 +21,53 @@ export async function signup(formData: FormData) {
   const { data: signUpData, error: signUpError } = await supabase.auth.signUp({ email, password });
 
   if (signUpError || !signUpData.user) {
-    console.error("Signup: échec auth.signUp", signUpError);
+    console.error("Signup: échec auth.signUp — error:", signUpError, "— data complète:", JSON.stringify(signUpData));
     redirect(`/signup?error=signup_failed`);
   }
 
   const supabaseAdmin = createServiceClient();
 
-  const { data: agence, error: agenceError } = await supabaseAdmin
-    .from("agences")
-    .insert({
-      nom: nomAgence,
-      plan: planInput,
-      trial_ends_at: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
-      zone_limit: planConfig.zoneLimit,
-    })
-    .select("id")
-    .single();
-
-  if (agenceError || !agence) {
-    redirect("/signup?error=agence_creation_failed");
-  }
-
-  const { error: userRowError } = await supabaseAdmin
+  // Resignup d'un email déjà inscrit mais non confirmé : signUp() renvoie le
+  // même compte sans erreur (resend de confirmation). On réutilise alors
+  // l'agence déjà créée au lieu d'en insérer une nouvelle à chaque tentative,
+  // ce qui laissait des agences orphelines derrière.
+  const { data: existingUserRow } = await supabaseAdmin
     .from("users")
-    .insert({ id: signUpData.user!.id, agence_id: agence!.id });
+    .select("agence_id")
+    .eq("id", signUpData.user!.id)
+    .maybeSingle();
 
-  if (userRowError) {
-    redirect("/signup?error=user_creation_failed");
+  let agenceId: string;
+
+  if (existingUserRow) {
+    agenceId = existingUserRow.agence_id;
+  } else {
+    const { data: agence, error: agenceError } = await supabaseAdmin
+      .from("agences")
+      .insert({
+        nom: nomAgence,
+        plan: planInput,
+        trial_ends_at: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
+        zone_limit: planConfig.zoneLimit,
+      })
+      .select("id")
+      .single();
+
+    if (agenceError || !agence) {
+      console.error("Signup: échec création agence — error:", agenceError);
+      redirect("/signup?error=agence_creation_failed");
+    }
+
+    const { error: userRowError } = await supabaseAdmin
+      .from("users")
+      .insert({ id: signUpData.user!.id, agence_id: agence!.id });
+
+    if (userRowError) {
+      console.error("Signup: échec création ligne users — error:", userRowError);
+      redirect("/signup?error=user_creation_failed");
+    }
+
+    agenceId = agence!.id;
   }
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL!;
@@ -56,7 +76,7 @@ export async function signup(formData: FormData) {
     session = await getStripe().checkout.sessions.create(
       buildCheckoutSessionParams({
         plan: planInput,
-        agenceId: agence!.id,
+        agenceId,
         customerEmail: email,
         siteUrl,
       })

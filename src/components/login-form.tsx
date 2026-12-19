@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -48,8 +49,11 @@ export default function LoginForm() {
       </label>
 
       <label className="block">
-        <span className="mb-2 block text-sm font-medium text-[#CCC]">
+        <span className="mb-2 flex items-center justify-between text-sm font-medium text-[#CCC]">
           Mot de passe
+          <Link href="/forgot-password" className="text-xs font-normal text-[#999] underline-offset-2 hover:text-[#C9A84C] hover:underline">
+            Mot de passe oublié ?
+          </Link>
         </span>
         <input
           type="password"

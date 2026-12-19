@@ -33,6 +33,14 @@ export async function GET(request: NextRequest) {
         return NextResponse.redirect(redirectTo);
       }
     }
+
+    if (!code && !(token_hash && type)) {
+      // Certains liens (ex. generateLink admin, anciens emails) livrent la session
+      // via le fragment d'URL (#access_token=...), invisible côté serveur. On laisse
+      // passer vers la page cible : son client Supabase (detectSessionInUrl) tentera
+      // de récupérer la session depuis le fragment plutôt que d'échouer ici à tort.
+      return NextResponse.redirect(redirectTo);
+    }
   } catch {
   }
 
