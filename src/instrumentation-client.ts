@@ -13,3 +13,6 @@ Sentry.init({
     }),
   ],
 });
+
+// Trace les navigations côté navigateur.
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
