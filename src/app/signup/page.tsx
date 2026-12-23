@@ -34,7 +34,7 @@ export default function SignupPage() {
         <section className="flex items-center justify-center px-4 py-10 sm:px-6 lg:px-12">
           <div className="w-full max-w-md rounded-3xl border border-[#272727] bg-[#141414] p-8 shadow-2xl">
             <h1 className="text-2xl font-bold tracking-tight text-[#F0F0F0]">Créer un compte</h1>
-            <p className="mt-2 text-sm text-[#777]">Essai gratuit de 10 jours, sans engagement.</p>
+            <p className="mt-2 text-sm text-[#777]">Essai gratuit de 10 jours. Résiliable à tout moment.</p>
 
             <div className="mt-8">
               <Suspense fallback={<div className="text-sm text-[#777]">Chargement…</div>}>

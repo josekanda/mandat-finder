@@ -73,15 +73,15 @@ export default function HomePage() {
         className="sticky top-0 z-40 border-b border-[#272727]"
         style={{ background: "rgba(12,12,12,0.92)", backdropFilter: "blur(12px)" }}
       >
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <Link href="/" className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-4 sm:px-6 lg:px-8">
+          <Link href="/" className="flex items-center gap-2 sm:gap-3">
             <div
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold text-black"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-black"
               style={{ background: "linear-gradient(135deg, #C9A84C, #A07830)" }}
             >
               IS
             </div>
-            <span className="text-base font-semibold tracking-tight text-[#F0F0F0]">
+            <span className="text-sm font-semibold tracking-tight text-[#F0F0F0] sm:text-base">
               Immosignaux
             </span>
           </Link>
@@ -93,19 +93,20 @@ export default function HomePage() {
             <a href="#faq" className="hover:text-[#C9A84C] transition-colors">FAQ</a>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <Link
               href="/login"
-              className="rounded-xl border border-[#272727] px-4 py-2 text-sm font-medium text-[#AAA] hover:border-[#C9A84C] hover:text-[#C9A84C] transition-colors"
+              className="rounded-xl border border-[#272727] px-3 py-2 text-xs font-medium text-[#AAA] hover:border-[#C9A84C] hover:text-[#C9A84C] transition-colors sm:px-4 sm:text-sm"
             >
               Se connecter
             </Link>
             <Link
               href="/signup"
-              className="rounded-xl px-4 py-2 text-sm font-semibold text-black transition hover:opacity-90"
+              className="whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold text-black transition hover:opacity-90 sm:px-4 sm:text-sm"
               style={{ background: "linear-gradient(135deg, #C9A84C, #A07830)" }}
             >
-              Essai gratuit de 10 jours
+              <span className="sm:hidden">Essai gratuit</span>
+              <span className="hidden sm:inline">Essai gratuit de 10 jours</span>
             </Link>
           </div>
         </div>
