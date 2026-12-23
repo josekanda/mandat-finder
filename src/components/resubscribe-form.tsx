@@ -58,7 +58,7 @@ export default function ResubscribeForm({ currentPlan }: { currentPlan: "starter
         disabled={submitting}
         className="w-full rounded-xl bg-[#C9A84C] px-4 py-3 text-sm font-semibold text-black transition hover:bg-[#E5C97A] disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {submitting ? "Redirection vers le paiement…" : "Réabonner mon agence"}
+        {submitting ? "Redirection vers le paiement…" : "Réabonner mon agence de courtage"}
       </button>
 
       {errorCode && (

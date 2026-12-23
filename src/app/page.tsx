@@ -92,7 +92,7 @@ export default function HomePage() {
         <Reveal>
           <div>
             <div className="inline-flex rounded-full border border-[#272727] bg-[#141414] px-3 py-1 text-xs font-medium text-[#C9A84C]">
-              Prospection immobilière ciblée pour agences locales
+              Prospection immobilière ciblée pour agences de courtage locales
             </div>
 
             <WordReveal
@@ -103,7 +103,7 @@ export default function HomePage() {
             </WordReveal>
 
             <p className="mt-6 max-w-2xl text-lg leading-8 text-[#777]">
-              Immosignaux aide les agences à cibler les bonnes zones, comprendre les signaux utiles
+              Immosignaux aide les agences de courtage à cibler les bonnes zones, comprendre les signaux utiles
               et transformer une base brute en opportunités concrètes à traiter.
             </p>
 
@@ -113,7 +113,7 @@ export default function HomePage() {
                 className="rounded-xl px-5 py-3 text-sm font-semibold text-black transition hover:opacity-90"
                 style={{ background: "linear-gradient(135deg, #C9A84C, #A07830)" }}
               >
-                Accéder à l'espace agence
+                Accéder à l'espace courtier
               </Link>
               <a
                 href="#exemple"
@@ -226,7 +226,7 @@ export default function HomePage() {
             <div className="rounded-3xl border border-[#272727] bg-[#141414] p-6 shadow-sm lg:col-span-2">
               <p className="text-sm font-medium" style={{ color: "#C9A84C" }}>Utilisation réelle</p>
               <p className="mt-2 text-lg font-semibold text-[#F0F0F0]">
-                Suffisamment simple pour être adopté par une agence, pas seulement admiré en démo.
+                Suffisamment simple pour être adopté par une agence de courtage, pas seulement admiré en démo.
               </p>
             </div>
           </Reveal>
@@ -381,16 +381,34 @@ export default function HomePage() {
               >
                 Demander un accès
               </Link>
-              <Link
-                href="/dashboard"
+              <a
+                href="#exemple"
                 className="rounded-xl border border-[#272727] bg-[#1C1C1C] px-5 py-3 text-sm font-medium text-[#AAA] hover:border-[#C9A84C] transition-colors"
               >
-                Voir l'espace agence
-              </Link>
+                Voir un exemple
+              </a>
             </div>
           </div>
         </Reveal>
       </section>
+
+      {/* Footer */}
+      <footer className="border-t border-[#272727]">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 text-sm text-[#555] sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+          <p>© {new Date().getFullYear()} Immosignaux. Tous droits réservés.</p>
+          <div className="flex flex-wrap gap-4">
+            <Link href="/mentions-legales" className="hover:text-[#C9A84C] transition-colors">
+              Mentions légales
+            </Link>
+            <Link href="/legal/loi25" className="hover:text-[#C9A84C] transition-colors">
+              Confidentialité (Loi 25)
+            </Link>
+            <Link href="/legal/rgpd" className="hover:text-[#C9A84C] transition-colors">
+              RGPD
+            </Link>
+          </div>
+        </div>
+      </footer>
     </main>
   );
 }

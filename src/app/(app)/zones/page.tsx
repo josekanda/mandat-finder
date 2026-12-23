@@ -152,10 +152,10 @@ export default async function ZonesPage({ searchParams }: PageProps) {
   return (
     <div className="space-y-6">
       <section>
-        <p className="text-sm font-medium text-neutral-500">Périmètre commercial</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-neutral-950">Zones</h1>
-        <p className="mt-2 max-w-3xl text-sm text-neutral-600">
-          Définis les secteurs surveillés par l'agence : région administrative, préfixe postal (FSA 3 caractères) et ville.
+        <p className="text-xs font-semibold uppercase tracking-widest text-[#C9A84C]">Périmètre commercial</p>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#F0F0F0]">Zones</h1>
+        <p className="mt-2 max-w-3xl text-sm text-[#777]">
+          Définis les secteurs surveillés par l'agence de courtage : région administrative, préfixe postal (FSA 3 caractères) et ville.
         </p>
       </section>
 

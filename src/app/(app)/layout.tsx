@@ -60,7 +60,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <span>Votre abonnement n&apos;est plus actif — accès en lecture seule.</span>
           {billing?.subscriptionStatus === "canceled" ? (
             <Link href="/resubscribe" className="underline underline-offset-2 hover:text-amber-300">
-              Réabonner mon agence
+              Réabonner mon agence de courtage
             </Link>
           ) : (
             <form action={openBillingPortal}>

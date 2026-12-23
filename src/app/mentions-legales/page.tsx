@@ -1,82 +1,103 @@
+import Link from "next/link";
+
 export default function MentionsLegalesPage() {
   return (
-    <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-semibold tracking-tight text-neutral-950">
-        Mentions légales
-      </h1>
-      <p className="mt-2 text-sm text-neutral-500">Dernière mise à jour : mai 2026</p>
+    <main className="min-h-screen text-[#F0F0F0]" style={{ background: "#0C0C0C" }}>
+      <header className="border-b border-[#272727]">
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
+          <Link href="/" className="flex items-center gap-3">
+            <div
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold text-black"
+              style={{ background: "linear-gradient(135deg, #C9A84C, #A07830)" }}
+            >
+              IS
+            </div>
+            <span className="text-base font-semibold text-[#F0F0F0]">Immosignaux</span>
+          </Link>
+          <Link href="/" className="text-xs text-[#999] underline-offset-2 hover:text-[#C9A84C] hover:underline">
+            Retour à l'accueil
+          </Link>
+        </div>
+      </header>
 
-      <div className="mt-10 space-y-8 text-sm leading-7 text-neutral-700">
-        <section>
-          <h2 className="text-base font-semibold text-neutral-950">Éditeur du site</h2>
-          <p className="mt-2">
-            Mandat Finder est un outil de prospection immobilière édité à titre professionnel
-            à l'intention des agences de courtage membres de l'OACIQ.
-            Pour toute question, contactez-nous à :{" "}
-            <a href="mailto:contact@mandat-finder.ca" className="underline">
-              contact@mandat-finder.ca
-            </a>
-          </p>
-        </section>
+      <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
+        <h1 className="text-3xl font-semibold tracking-tight text-[#F0F0F0]">
+          Mentions légales
+        </h1>
+        <p className="mt-2 text-sm text-[#666]">Dernière mise à jour : mai 2026</p>
 
-        <section>
-          <h2 className="text-base font-semibold text-neutral-950">Hébergement</h2>
-          <p className="mt-2">
-            Le site est hébergé par <strong>Vercel Inc.</strong>, 340 Pine Street, Suite 701,
-            San Francisco, CA 94104, États-Unis.
-          </p>
-          <p className="mt-1">
-            La base de données est hébergée par <strong>Supabase</strong> sur infrastructure
-            AWS (région Canada ou États-Unis selon disponibilité).
-          </p>
-        </section>
+        <div className="mt-10 space-y-8 text-sm leading-7 text-[#AAA]">
+          <section>
+            <h2 className="text-base font-semibold text-[#F0F0F0]">Éditeur du site</h2>
+            <p className="mt-2">
+              Immosignaux est un outil de prospection immobilière édité à titre professionnel
+              à l'intention des agences de courtage membres de l'OACIQ.
+              Pour toute question, contactez-nous à :{" "}
+              <a href="mailto:contact@immosignaux.ca" className="underline hover:text-[#C9A84C]">
+                contact@immosignaux.ca
+              </a>
+            </p>
+          </section>
 
-        <section>
-          <h2 className="text-base font-semibold text-neutral-950">Propriété intellectuelle</h2>
-          <p className="mt-2">
-            L'ensemble du contenu de ce site (textes, interfaces, code) est la propriété exclusive
-            de l'éditeur. Toute reproduction, même partielle, est interdite sans autorisation écrite
-            préalable.
-          </p>
-        </section>
+          <section>
+            <h2 className="text-base font-semibold text-[#F0F0F0]">Hébergement</h2>
+            <p className="mt-2">
+              Le site est hébergé par <strong className="text-[#F0F0F0]">Vercel Inc.</strong>, 340 Pine Street, Suite 701,
+              San Francisco, CA 94104, États-Unis.
+            </p>
+            <p className="mt-1">
+              La base de données est hébergée par <strong className="text-[#F0F0F0]">Supabase</strong> sur infrastructure
+              AWS (région Canada ou États-Unis selon disponibilité).
+            </p>
+          </section>
 
-        <section>
-          <h2 className="text-base font-semibold text-neutral-950">Données personnelles</h2>
-          <p className="mt-2">
-            Le traitement des renseignements personnels est décrit dans notre{" "}
-            <a href="/legal/loi25" className="underline">
-              politique de confidentialité (Loi 25)
-            </a>
-            .
-          </p>
-        </section>
+          <section>
+            <h2 className="text-base font-semibold text-[#F0F0F0]">Propriété intellectuelle</h2>
+            <p className="mt-2">
+              L'ensemble du contenu de ce site (textes, interfaces, code) est la propriété exclusive
+              de l'éditeur. Toute reproduction, même partielle, est interdite sans autorisation écrite
+              préalable.
+            </p>
+          </section>
 
-        <section>
-          <h2 className="text-base font-semibold text-neutral-950">Témoins (cookies)</h2>
-          <p className="mt-2">
-            Ce site utilise uniquement des témoins techniques nécessaires à l'authentification.
-            Aucun témoin publicitaire ou de traçage tiers n'est déposé.
-          </p>
-        </section>
+          <section>
+            <h2 className="text-base font-semibold text-[#F0F0F0]">Données personnelles</h2>
+            <p className="mt-2">
+              Le traitement des renseignements personnels est décrit dans notre{" "}
+              <a href="/legal/loi25" className="underline hover:text-[#C9A84C]">
+                politique de confidentialité (Loi 25)
+              </a>
+              .
+            </p>
+          </section>
 
-        <section>
-          <h2 className="text-base font-semibold text-neutral-950">Sources des données immobilières</h2>
-          <p className="mt-2">
-            Les données affichées proviennent de registres publics (rôle d'évaluation foncière
-            municipale — MAMH, Registre des entreprises du Québec — REQ) et sont fournies à titre
-            indicatif pour les courtiers membres de l'OACIQ. L'éditeur ne garantit pas leur
-            exhaustivité ni leur exactitude absolue.
-          </p>
-        </section>
+          <section>
+            <h2 className="text-base font-semibold text-[#F0F0F0]">Témoins (cookies)</h2>
+            <p className="mt-2">
+              Ce site utilise uniquement des témoins techniques nécessaires à l'authentification.
+              Aucun témoin publicitaire ou de traçage tiers n'est déposé.
+            </p>
+          </section>
 
-        <section>
-          <h2 className="text-base font-semibold text-neutral-950">Limitation de responsabilité</h2>
-          <p className="mt-2">
-            L'utilisation des informations présentées relève de la responsabilité exclusive du
-            courtier. Mandat Finder est un outil d'aide à la décision, non un service de conseil
-            juridique ou financier.
-          </p>
-        </section>
+          <section>
+            <h2 className="text-base font-semibold text-[#F0F0F0]">Sources des données immobilières</h2>
+            <p className="mt-2">
+              Les données affichées proviennent de registres publics (rôle d'évaluation foncière
+              municipale — MAMH, Registre des entreprises du Québec — REQ) et sont fournies à titre
+              indicatif pour les courtiers membres de l'OACIQ. L'éditeur ne garantit pas leur
+              exhaustivité ni leur exactitude absolue.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-semibold text-[#F0F0F0]">Limitation de responsabilité</h2>
+            <p className="mt-2">
+              L'utilisation des informations présentées relève de la responsabilité exclusive du
+              courtier. Immosignaux est un outil d'aide à la décision, non un service de conseil
+              juridique ou financier.
+            </p>
+          </section>
+        </div>
       </div>
     </main>
   );
