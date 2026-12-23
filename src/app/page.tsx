@@ -36,7 +36,7 @@ const plans = [
 const faqs = [
   {
     q: "À qui s'adresse Immosignaux ?",
-    a: "Aux agences de courtage qui veulent détecter plus vite les propriétés à potentiel et structurer leur prospection sans se perdre dans des fichiers bruts.",
+    a: "Aux courtiers et agences de courtage qui veulent détecter plus vite les propriétés à potentiel et structurer leur prospection sans se perdre dans des fichiers bruts.",
   },
   {
     q: "Est-ce un CRM complet ?",
@@ -120,7 +120,7 @@ export default function HomePage() {
         <Reveal>
           <div>
             <div className="inline-flex rounded-full border border-[#272727] bg-[#141414] px-3 py-1 text-xs font-medium text-[#C9A84C]">
-              Prospection immobilière ciblée pour agences de courtage locales
+              Prospection immobilière ciblée pour courtiers et agences de courtage locaux
             </div>
 
             <WordReveal
@@ -131,7 +131,7 @@ export default function HomePage() {
             </WordReveal>
 
             <p className="mt-6 max-w-2xl text-lg leading-8 text-[#777]">
-              Immosignaux aide les agences de courtage à cibler les bonnes zones, comprendre les signaux utiles
+              Immosignaux aide les courtiers et agences de courtage à cibler les bonnes zones, comprendre les signaux utiles
               et transformer une base brute en opportunités concrètes à traiter.
             </p>
 

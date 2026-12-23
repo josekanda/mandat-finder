@@ -43,8 +43,8 @@ export default function Image() {
         <div style={{ fontSize: 56, fontWeight: 700, maxWidth: 950, lineHeight: 1.15 }}>
           Trouvez les biens à potentiel avant qu&apos;ils deviennent des mandats pour les autres.
         </div>
-        <div style={{ fontSize: 28, color: "#999", marginTop: 32 }}>
-          Prospection immobilière ciblée pour agences de courtage québécoises
+        <div style={{ fontSize: 28, color: "#999", marginTop: 32, maxWidth: 950 }}>
+          Prospection immobilière ciblée pour courtiers et agences de courtage québécois
         </div>
       </div>
     ),
