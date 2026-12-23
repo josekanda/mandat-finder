@@ -60,7 +60,12 @@ REGIONS = {
         ("78130", "La Minerve"),
     ],
     "monteregie": [
-        ("57227", "Longueuil"),
+        # Agglomération de Longueuil (Rive-Sud)
+        ("58227", "Longueuil"),
+        ("58007", "Brossard"),
+        ("58012", "Saint-Lambert"),
+        ("58033", "Boucherville"),
+        ("58037", "Saint-Bruno-de-Montarville"),
     ],
     "laval": [
         ("65005", "Laval"),

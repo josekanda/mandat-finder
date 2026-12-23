@@ -1,5 +1,6 @@
 # data-pipeline/scripts/ingest.py
 import os
+import io
 import json
 import time
 from pathlib import Path
@@ -14,7 +15,11 @@ GEO_LAYERS: dict[str, tuple[str, str, str]] = {
     "66023": ("Montréal",          "Montréal",                  "Agglomération de Montréal"),
     "65005": ("Laval",             "Laval",                     "Laval"),
     "23027": ("Québec",            "Capitale-Nationale",        "Communauté métropolitaine de Québec"),
-    "57227": ("Longueuil",         "Montérégie",                "Agglomération de Longueuil"),
+    "58227": ("Longueuil",         "Montérégie",                "Agglomération de Longueuil"),
+    "58007": ("Brossard",          "Montérégie",                "Agglomération de Longueuil"),
+    "58012": ("Saint-Lambert",     "Montérégie",                "Agglomération de Longueuil"),
+    "58033": ("Boucherville",      "Montérégie",                "Agglomération de Longueuil"),
+    "58037": ("Saint-Bruno-de-Montarville", "Montérégie",       "Agglomération de Longueuil"),
     "83044": ("Gatineau",          "Outaouais",                 "MRC des Collines-de-l'Outaouais"),
     "74023": ("Sherbrooke",        "Estrie",                    "MRC de Sherbrooke"),
     "43027": ("Trois-Rivières",    "Mauricie",                  "MRC de Trois-Rivières"),
@@ -117,6 +122,8 @@ def _cubf_to_type(cubf: str) -> str:
         code = int(cubf)
     except (ValueError, TypeError):
         return cubf
+    if 1000 <= code <= 1099:
+        return "Logement"
     if 1100 <= code <= 1199:
         return "Maison unifamiliale"
     if 1200 <= code <= 1299:
@@ -173,13 +180,17 @@ def _parse_mamh_xml(xml_bytes: bytes, code_postal: str) -> pd.DataFrame:
     today = date.today()
 
     for unite in root.findall("RLUEx"):
-        # Filtre résidentiel : CUBF 1100–2999
+        # Filtre résidentiel : CUBF 1000–2999.
+        # 1000 = "LOGEMENTS", le code générique officiel (MEFQ, annexe 2C.1) que la
+        # plupart des municipalités utilisent au lieu des sous-codes précis (1100,
+        # 1300…) — confirmé sur Laval : 129 229 des 154 880 unités (83%) sont codées
+        # "1000" et étaient exclues avant ce correctif.
         cubf = unite.findtext("RL0105A", "0")
         try:
             cubf_int = int(cubf)
         except ValueError:
             continue
-        if not (1100 <= cubf_int <= 2999):
+        if not (1000 <= cubf_int <= 2999):
             continue
 
         rec: dict = {"code_postal": code_postal}
@@ -403,6 +414,36 @@ def geocode_dataframe(df: pd.DataFrame, ville: str) -> pd.DataFrame:
     return df
 
 
+def _find_role_url(client, code_geo: str) -> str | None:
+    """
+    Cherche le lien du rôle municipal pour code_geo.
+    1) Index trimestriel courant (mamh.gouv.qc.ca) — à jour mais incomplet : certaines
+       grandes municipalités/agglomérations (ex: Longueuil 58227) en sont absentes.
+    2) Repli : index annuel archivé 2026 (Données Québec / donneesouvertes.affmunqc.net),
+       même schéma RL.xsd, qui couvre les 1134 municipalités du Québec.
+    """
+    index_url = "https://mamh.gouv.qc.ca/role/indexRole.csv"
+    resp = client.get(index_url)
+    resp.raise_for_status()
+    index_df = pd.read_csv(io.BytesIO(resp.content), encoding="cp1252")
+    index_df.columns = [str(c).strip() for c in index_df.columns]
+    row = index_df[index_df[index_df.columns[0]].astype(str) == str(code_geo)]
+    if not row.empty:
+        return row.iloc[0][index_df.columns[2]]
+
+    fallback_url = "https://donneesouvertes.affmunqc.net/role/indexRole2026.csv"
+    resp = client.get(fallback_url)
+    resp.raise_for_status()
+    fallback_df = pd.read_csv(io.BytesIO(resp.content), encoding="cp1252")
+    fallback_df.columns = [str(c).strip() for c in fallback_df.columns]
+    row = fallback_df[fallback_df[fallback_df.columns[0]].astype(str) == str(code_geo)]
+    if not row.empty:
+        print(f"[fetch_evaluation_fonciere] code géographique {code_geo} absent de l'index trimestriel — utilise l'archive 2026")
+        return row.iloc[0][fallback_df.columns[2]]
+
+    return None
+
+
 def fetch_evaluation_fonciere(code_postal: str, code_geo: str | None = None) -> pd.DataFrame:
     """
     Source : MAMH — Rôles d'évaluation foncière du Québec.
@@ -417,19 +458,13 @@ def fetch_evaluation_fonciere(code_postal: str, code_geo: str | None = None) -> 
         print("[fetch_evaluation_fonciere] --code-geo non fourni — utilisation des données mock")
         return pd.DataFrame()
 
-    index_url = "https://mamh.gouv.qc.ca/role/indexRole.csv"
     try:
         with httpx.Client(timeout=60, follow_redirects=True) as client:
-            resp = client.get(index_url)
-            resp.raise_for_status()
-            index_df = pd.read_csv(io.StringIO(resp.text))
-
-            row = index_df[index_df["code géographique"].astype(str) == str(code_geo)]
-            if row.empty:
+            fichier_url = _find_role_url(client, code_geo)
+            if fichier_url is None:
                 print(f"[fetch_evaluation_fonciere] code géographique {code_geo} introuvable dans l'index")
                 return pd.DataFrame()
 
-            fichier_url = row.iloc[0]["lien"]
             print(f"[fetch_evaluation_fonciere] Fichier municipal: {fichier_url}")
 
             resp2 = client.get(fichier_url, timeout=300)
@@ -554,6 +589,7 @@ def exclude_non_residential(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     if "type_immeuble" in df.columns:
         residential = [
+            "LOGEMENT",
             "MAISON UNIFAMILIALE",
             "MAISON JUMELÉE/RANGÉE",
             "DUPLEX", "TRIPLEX", "QUADRUPLEX", "QUINTUPLEX",
@@ -651,10 +687,16 @@ def ingest(code_postal: str, code_geo: str | None = None, no_geocode: bool = Fal
         # remplacement complet de la zone.
         stale_ids += [r["id"] for r in existing if not r["matricule"]]
 
-    if stale_ids:
-        supa.table("prospects").delete().in_("id", stale_ids).execute()
+    # Les grosses municipalités (Longueuil, Laval, Montréal) dépassent le
+    # statement_timeout Postgres si on envoie tout en un seul appel — on
+    # découpe en lots.
+    CHUNK = 500
+    for i in range(0, len(stale_ids), CHUNK):
+        supa.table("prospects").delete().in_("id", stale_ids[i:i + CHUNK]).execute()
 
-    supa.table("prospects").upsert(has_matricule, on_conflict="matricule").execute()
+    for i in range(0, len(has_matricule), CHUNK):
+        supa.table("prospects").upsert(has_matricule[i:i + CHUNK], on_conflict="matricule").execute()
+
     print(f"Upserted {len(has_matricule)} prospects for zone {code_postal} (code_geo={code_geo}), removed {len(stale_ids)} stale, {missing_matricule} skipped (no matricule)")
 
 
