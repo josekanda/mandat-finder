@@ -396,33 +396,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Testimonials */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="grid gap-4 lg:grid-cols-3">
-          {[
-            {
-              name: "Agence de courtage pilote",
-              quote: "On comprend enfin pourquoi une adresse remonte et quoi faire ensuite. L'outil aide à prioriser sans compliquer le travail.",
-            },
-            {
-              name: "Courtier responsable de la prospection",
-              quote: "La carte et le statut pipeline rendent la base beaucoup plus actionnable qu'un simple export brut.",
-            },
-            {
-              name: "Direction commerciale",
-              quote: "Le gain, c'est la clarté : moins de dispersion, plus de focus sur les opportunités crédibles.",
-            },
-          ].map((item, index) => (
-            <Reveal key={item.name} delay={index * 0.05}>
-              <div className="rounded-3xl border border-[#272727] bg-[#141414] p-6 shadow-sm">
-                <p className="text-sm leading-6 text-[#777]">"{item.quote}"</p>
-                <p className="mt-4 text-sm font-medium text-[#C9A84C]">{item.name}</p>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-      </section>
-
       {/* FAQ */}
       <section id="faq" className="border-y border-[#272727] bg-[#0E0E0E]">
         <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">

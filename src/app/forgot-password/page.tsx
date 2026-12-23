@@ -23,7 +23,7 @@ export default function ForgotPasswordPage() {
             Mot de passe oublié
           </h1>
           <p className="mt-2 text-sm text-[#777]">
-            Entrez votre adresse email pour recevoir un lien de réinitialisation.
+            Entrez votre adresse courriel pour recevoir un lien de réinitialisation.
           </p>
 
           <div className="mt-8">

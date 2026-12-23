@@ -7,7 +7,7 @@ import { isWriteAllowed } from "@/lib/subscription";
 import { getStripe } from "@/lib/stripe";
 
 const navItems = [
-  { href: "/dashboard", label: "Dashboard",  icon: "▦" },
+  { href: "/dashboard", label: "Tableau de bord",  icon: "▦" },
   { href: "/prospects",  label: "Prospects",  icon: "◈" },
   { href: "/zones",      label: "Zones",      icon: "◎" },
 ];

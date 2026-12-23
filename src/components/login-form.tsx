@@ -25,7 +25,7 @@ export default function LoginForm() {
 
     if (error) {
       setStatus("error");
-      setMessage("Identifiants incorrects. Vérifiez votre email et mot de passe.");
+      setMessage("Identifiants incorrects. Vérifiez votre courriel et mot de passe.");
       return;
     }
 
@@ -36,7 +36,7 @@ export default function LoginForm() {
     <form onSubmit={handleSubmit} className="space-y-4">
       <label className="block">
         <span className="mb-2 block text-sm font-medium text-[#CCC]">
-          Adresse email
+          Adresse courriel
         </span>
         <input
           type="email"

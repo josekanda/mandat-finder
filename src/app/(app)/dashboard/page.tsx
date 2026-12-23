@@ -66,7 +66,7 @@ export default async function DashboardPage() {
   if (error) {
     return (
       <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6">
-        <h1 className="text-xl font-semibold text-red-400">Dashboard</h1>
+        <h1 className="text-xl font-semibold text-red-400">Tableau de bord</h1>
         <p className="mt-2 text-sm text-red-400/80">Impossible de charger les prospects.</p>
         <p className="mt-1 text-xs text-red-400/60">{error.message}</p>
       </div>
@@ -95,7 +95,7 @@ export default async function DashboardPage() {
       {/* Titre */}
       <section>
         <p className="text-xs font-semibold uppercase tracking-widest text-[#C9A84C]">Vue d'ensemble</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#F0F0F0]">Dashboard</h1>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#F0F0F0]">Tableau de bord</h1>
         <p className="mt-2 max-w-2xl text-sm text-[#777]">
           Suis les opportunités prioritaires, les bâtiments pré-1960 et les prospects déjà engagés.
         </p>

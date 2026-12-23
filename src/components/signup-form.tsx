@@ -6,7 +6,7 @@ import { signup } from "@/app/signup/actions";
 
 const ERROR_MESSAGES: Record<string, string> = {
   invalid_form: "Merci de remplir tous les champs et de choisir un palier.",
-  signup_failed: "Impossible de créer le compte. Vérifiez votre email.",
+  signup_failed: "Impossible de créer le compte. Vérifiez votre courriel.",
   agence_creation_failed: "Erreur lors de la création de l'agence de courtage. Réessayez.",
   user_creation_failed: "Erreur lors de la création du profil. Réessayez.",
   checkout_failed: "Impossible d'initier le paiement. Réessayez.",
@@ -36,7 +36,7 @@ export default function SignupForm() {
       </label>
 
       <label className="block">
-        <span className="mb-2 block text-sm font-medium text-[#CCC]">Adresse email</span>
+        <span className="mb-2 block text-sm font-medium text-[#CCC]">Adresse courriel</span>
         <input
           type="email"
           name="email"

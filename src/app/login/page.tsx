@@ -41,7 +41,7 @@ export default function LoginPage() {
                 Ce que vous retrouvez après connexion
               </p>
               <ul className="mt-3 space-y-2 text-sm text-[#AAA]">
-                <li>— Dashboard avec KPIs et top prospects scorés</li>
+                <li>— Tableau de bord avec indicateurs clés et meilleurs prospects</li>
                 <li>— Liste triable + carte géographique interactive</li>
                 <li>— Fiche prospect avec pipeline de statuts</li>
               </ul>
@@ -86,7 +86,11 @@ export default function LoginPage() {
 
             <div className="mt-6 border-t border-[#272727] pt-5">
               <p className="text-xs text-[#555]">
-                Espace réservé aux courtiers immobiliers partenaires Immosignaux.
+                Pas encore de compte ?{" "}
+                <Link href="/signup" className="text-[#C9A84C] underline underline-offset-2">
+                  Démarrez votre essai gratuit de 10 jours
+                </Link>
+                .
               </p>
             </div>
           </div>

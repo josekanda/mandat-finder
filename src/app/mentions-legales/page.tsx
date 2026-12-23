@@ -30,8 +30,8 @@ export default function MentionsLegalesPage() {
           <section>
             <h2 className="text-base font-semibold text-[#F0F0F0]">Éditeur du site</h2>
             <p className="mt-2">
-              Immosignaux est un outil de prospection immobilière édité à titre professionnel
-              à l'intention des agences de courtage membres de l'OACIQ.
+              Immosignaux est exploité par <strong className="text-[#F0F0F0]">9528-0459 Québec inc.</strong>, et édité
+              à titre professionnel à l'intention des agences de courtage membres de l'OACIQ.
               Pour toute question, contactez-nous à :{" "}
               <a href="mailto:contact@ghaflow.com" className="underline hover:text-[#C9A84C]">
                 contact@ghaflow.com

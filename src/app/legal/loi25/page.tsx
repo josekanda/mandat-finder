@@ -30,7 +30,7 @@ export default function Loi25Page() {
           <section>
             <h2 className="text-base font-semibold text-[#F0F0F0]">1. Responsable du traitement</h2>
             <p className="mt-2">
-              Immosignaux est édité à titre professionnel par son propriétaire, conformément à la
+              Immosignaux est exploité par <strong className="text-[#F0F0F0]">9528-0459 Québec inc.</strong>, conformément à la
               Loi modernisant des dispositions législatives en matière de protection des renseignements
               personnels (Loi 25). Pour toute question relative à vos renseignements personnels,
               contactez-nous à{" "}
@@ -60,9 +60,11 @@ export default function Loi25Page() {
           <section>
             <h2 className="text-base font-semibold text-[#F0F0F0]">3. Fondement juridique</h2>
             <p className="mt-2">
-              Le traitement repose sur l'intérêt légitime de l'éditeur (prospection immobilière
-              professionnelle à partir de registres publics) et sur l'exécution du contrat de service
-              pour les données de compte, conformément à la Loi 25.
+              Le traitement des données de compte repose sur l'exécution du contrat de service conclu
+              avec vous. Les données de prospection proviennent de registres publics (rôle d'évaluation
+              foncière municipale — MAMH, Registre des entreprises du Québec — REQ) et sont utilisées
+              dans le cadre d'activités professionnelles de courtage immobilier encadrées par l'OACIQ,
+              conformément à la Loi 25.
             </p>
           </section>
 
@@ -71,8 +73,8 @@ export default function Loi25Page() {
             <p className="mt-2">
               Les données de compte sont conservées pendant la durée d'activité du compte, puis
               supprimées dans un délai de 30 jours suivant la résiliation. Les données de prospection
-              issues des registres publics sont mises à jour régulièrement et ne constituent pas des
-              renseignements personnels au sens de la Loi 25.
+              issues des registres publics sont mises à jour régulièrement et traitées conformément à
+              la Loi 25 lorsqu'elles permettent d'identifier une personne physique.
             </p>
           </section>
 
