@@ -33,8 +33,8 @@ export default function MentionsLegalesPage() {
               Immosignaux est un outil de prospection immobilière édité à titre professionnel
               à l'intention des agences de courtage membres de l'OACIQ.
               Pour toute question, contactez-nous à :{" "}
-              <a href="mailto:contact@immosignaux.ca" className="underline hover:text-[#C9A84C]">
-                contact@immosignaux.ca
+              <a href="mailto:contact@ghaflow.com" className="underline hover:text-[#C9A84C]">
+                contact@ghaflow.com
               </a>
             </p>
           </section>

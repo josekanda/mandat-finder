@@ -34,8 +34,8 @@ export default function Loi25Page() {
               Loi modernisant des dispositions législatives en matière de protection des renseignements
               personnels (Loi 25). Pour toute question relative à vos renseignements personnels,
               contactez-nous à{" "}
-              <a href="mailto:contact@immosignaux.ca" className="underline hover:text-[#C9A84C]">
-                contact@immosignaux.ca
+              <a href="mailto:contact@ghaflow.com" className="underline hover:text-[#C9A84C]">
+                contact@ghaflow.com
               </a>
               .
             </p>
