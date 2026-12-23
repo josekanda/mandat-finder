@@ -16,10 +16,28 @@ const dmSans = DM_Sans({
   display: "swap",
 });
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://immosignaux.ca";
+const title = "Immosignaux — Prospection immobilière ciblée";
+const description =
+  "Identifiez les propriétés à potentiel grâce aux données officielles du gouvernement du Québec.";
+
 export const metadata: Metadata = {
-  title: "Immosignaux — Prospection immobilière ciblée",
-  description:
-    "Identifiez les propriétaires les plus susceptibles de vendre grâce aux données officielles du gouvernement du Québec.",
+  metadataBase: new URL(siteUrl),
+  title,
+  description,
+  openGraph: {
+    title,
+    description,
+    url: siteUrl,
+    siteName: "Immosignaux",
+    locale: "fr_CA",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+  },
 };
 
 export default function RootLayout({

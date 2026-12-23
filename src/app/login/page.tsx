@@ -31,7 +31,7 @@ export default function LoginPage() {
               <span style={{ color: "#C9A84C" }}>Avant tout le monde.</span>
             </h2>
             <p className="mt-4 max-w-sm text-sm leading-6 text-[#777]">
-              Détectez les propriétaires les plus susceptibles de vendre grâce aux données officielles du gouvernement du Québec.
+              Identifiez les propriétés à potentiel grâce aux données officielles du gouvernement du Québec. Type de propriétaire, ancienneté, évaluation — à vous de qualifier et de contacter.
             </p>
           </div>
 

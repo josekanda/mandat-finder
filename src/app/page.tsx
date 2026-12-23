@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ScrollProgress } from "@/components/motion/scroll-progress";
 import Reveal from "@/components/motion/reveal";
 import Parallax from "@/components/motion/parallax";
@@ -9,10 +10,27 @@ import StepRail from "@/components/motion/step-rail";
 const trustItems = ["Courtiers locaux", "Prospection ciblée", "Données MAMH", "Pipeline exploitable"];
 
 const signals = [
-  "Année de construction",
-  "Années de détention",
-  "Adresse et zone ciblée",
-  "Score de priorité",
+  "Année de construction (pré-1960)",
+  "Durée de détention (15 ans et +)",
+  "Évaluation municipale",
+  "Type de propriétaire (société ou particulier)",
+];
+
+const plans = [
+  {
+    name: "Starter",
+    price: "49 $",
+    period: "/mois",
+    detail: "Jusqu'à 3 zones de prospection",
+    highlight: false,
+  },
+  {
+    name: "Pro",
+    price: "99 $",
+    period: "/mois",
+    detail: "Zones de prospection illimitées",
+    highlight: true,
+  },
 ];
 
 const faqs = [
@@ -25,19 +43,27 @@ const faqs = [
     a: "Non, l'objectif premier est d'identifier, comprendre et qualifier les opportunités avant ou au début du suivi commercial.",
   },
   {
-    q: "Comment les propriétés sont-elles priorisées ?",
-    a: "La plateforme combine plusieurs signaux : l'année de construction, la zone, l'ancienneté de détention et un score de priorité lisible.",
+    q: "Comment le score est-il calculé ?",
+    a: "Il combine des signaux objectifs issus des données publiques : année de construction (pré-1960), durée de détention (plus de 15 ans), évaluation municipale (500 000 $ et plus), type de propriétaire (société) et nombre de logements (2 à 6). Chaque signal présent augmente le score, jusqu'à 100.",
+  },
+  {
+    q: "Qu'est-ce qu'une zone exactement ?",
+    a: "Un préfixe postal à trois caractères (FSA), par exemple H2S pour une partie de Rosemont — pas un code postal complet à six caractères.",
+  },
+  {
+    q: "Dois-je vérifier autre chose avant de contacter un propriétaire ?",
+    a: "Oui. Immosignaux identifie des opportunités, mais la sollicitation reste encadrée par l'OACIQ : vérifiez l'absence de contrat de courtage exclusif en vigueur et respectez la Liste nationale de numéros de télécommunication exclus (LNNTE) avant tout appel.",
   },
   {
     q: "Peut-on commencer petit ?",
-    a: "Oui, tu peux démarrer sur un seul code postal québécois, puis élargir le périmètre au fur et à mesure.",
+    a: "Oui, vous pouvez démarrer sur une seule zone (un préfixe postal), puis élargir le périmètre au fur et à mesure.",
   },
 ];
 
 export default function HomePage() {
   return (
     <main
-      className="min-h-screen text-[#F0F0F0]"
+      className="min-h-screen overflow-x-hidden text-[#F0F0F0]"
       style={{ background: "#0C0C0C" }}
     >
       <ScrollProgress />
@@ -63,6 +89,7 @@ export default function HomePage() {
           <nav className="hidden items-center gap-6 text-sm text-[#777] md:flex">
             <a href="#methode" className="hover:text-[#C9A84C] transition-colors">Méthode</a>
             <a href="#exemple" className="hover:text-[#C9A84C] transition-colors">Exemple</a>
+            <a href="#tarifs" className="hover:text-[#C9A84C] transition-colors">Tarifs</a>
             <a href="#faq" className="hover:text-[#C9A84C] transition-colors">FAQ</a>
           </nav>
 
@@ -78,7 +105,7 @@ export default function HomePage() {
               className="rounded-xl px-4 py-2 text-sm font-semibold text-black transition hover:opacity-90"
               style={{ background: "linear-gradient(135deg, #C9A84C, #A07830)" }}
             >
-              Demander un accès
+              Essai gratuit de 10 jours
             </Link>
           </div>
         </div>
@@ -99,7 +126,7 @@ export default function HomePage() {
               as="h1"
               className="mt-6 max-w-4xl text-5xl font-semibold tracking-tight text-[#F0F0F0] sm:text-6xl"
             >
-              Trouve les biens à potentiel avant qu'ils deviennent des mandats pour les autres.
+              Trouvez les biens à potentiel avant qu'ils deviennent des mandats pour les autres.
             </WordReveal>
 
             <p className="mt-6 max-w-2xl text-lg leading-8 text-[#777]">
@@ -205,11 +232,21 @@ export default function HomePage() {
           </Reveal>
 
           <Reveal delay={0.04}>
-            <div className="rounded-3xl border border-[#272727] bg-[#141414] p-6 shadow-sm">
-              <p className="text-sm font-medium" style={{ color: "#C9A84C" }}>Vue carte</p>
-              <p className="mt-2 text-lg font-semibold text-[#F0F0F0]">
-                Repère les clusters rapidement.
-              </p>
+            <div className="overflow-hidden rounded-3xl border border-[#272727] bg-[#141414] shadow-sm">
+              <div className="relative h-40 w-full">
+                <Image
+                  src="/screenshots/prospects.png"
+                  alt="Carte interactive des prospects colorés par score"
+                  fill
+                  className="object-cover object-right-top"
+                />
+              </div>
+              <div className="p-6">
+                <p className="text-sm font-medium" style={{ color: "#C9A84C" }}>Vue carte</p>
+                <p className="mt-2 text-lg font-semibold text-[#F0F0F0]">
+                  Repère les clusters rapidement.
+                </p>
+              </div>
             </div>
           </Reveal>
 
@@ -266,15 +303,18 @@ export default function HomePage() {
             <Reveal>
               <div className="rounded-3xl border border-[#272727] bg-[#141414] p-6 shadow-sm">
                 <p className="text-sm font-medium" style={{ color: "#C9A84C" }}>Aperçu produit</p>
-                <div className="mt-4 rounded-2xl border border-[#272727] bg-[#1C1C1C] p-4">
-                  <div className="grid gap-3">
-                    {["Dashboard avec KPIs et top prospects", "Liste triable des prospects scorés", "Carte avec pins colorés par score"].map((label) => (
-                      <div key={label} className="rounded-xl border border-[#272727] bg-[#141414] p-4 text-sm text-[#AAA]">
-                        {label}
-                      </div>
-                    ))}
-                  </div>
+                <div className="mt-4 overflow-hidden rounded-2xl border border-[#272727]">
+                  <Image
+                    src="/screenshots/dashboard.png"
+                    alt="Tableau de bord Immosignaux avec indicateurs clés et meilleurs prospects"
+                    width={1280}
+                    height={800}
+                    className="w-full h-auto"
+                  />
                 </div>
+                <p className="mt-3 text-xs text-[#555]">
+                  Tableau de bord avec indicateurs clés, meilleurs prospects et carte interactive.
+                </p>
               </div>
             </Reveal>
           </ParallaxScale>
@@ -306,6 +346,53 @@ export default function HomePage() {
           </Reveal>
 
           <StepRail />
+        </div>
+      </section>
+
+      {/* Tarifs */}
+      <section id="tarifs" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <Reveal>
+          <div className="max-w-2xl">
+            <p className="text-sm font-medium" style={{ color: "#C9A84C" }}>Tarifs</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-[#F0F0F0]">
+              Un essai gratuit de 10 jours, carte de crédit requise, aucun débit avant la fin de l'essai.
+            </h2>
+          </div>
+        </Reveal>
+
+        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          {plans.map((plan, index) => (
+            <Reveal key={plan.name} delay={index * 0.05}>
+              <div
+                className="rounded-3xl border p-6 shadow-sm"
+                style={
+                  plan.highlight
+                    ? { borderColor: "#C9A84C", background: "linear-gradient(135deg, rgba(201,168,76,0.1) 0%, rgba(201,168,76,0.02) 100%), #141414" }
+                    : { borderColor: "#272727", background: "#141414" }
+                }
+              >
+                <p className="text-sm font-medium" style={{ color: plan.highlight ? "#C9A84C" : "#AAA" }}>
+                  {plan.name}
+                </p>
+                <p className="mt-3 flex items-baseline gap-1">
+                  <span className="text-4xl font-semibold text-[#F0F0F0]">{plan.price}</span>
+                  <span className="text-sm text-[#777]">{plan.period}</span>
+                </p>
+                <p className="mt-3 text-sm text-[#999]">{plan.detail}</p>
+                <Link
+                  href="/signup"
+                  className="mt-6 inline-flex w-full items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold transition hover:opacity-90"
+                  style={
+                    plan.highlight
+                      ? { background: "linear-gradient(135deg, #C9A84C, #A07830)", color: "#000" }
+                      : { background: "#1C1C1C", color: "#F0F0F0", border: "1px solid #272727" }
+                  }
+                >
+                  Essai gratuit de 10 jours
+                </Link>
+              </div>
+            </Reveal>
+          ))}
         </div>
       </section>
 
@@ -368,10 +455,10 @@ export default function HomePage() {
           >
             <p className="text-sm font-medium" style={{ color: "#C9A84C" }}>Commencer</p>
             <h2 className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight text-[#F0F0F0]">
-              Commence avec un périmètre simple, puis transforme la prospection en système exploitable.
+              Commencez avec un périmètre simple, puis transformez la prospection en système exploitable.
             </h2>
             <p className="mt-4 max-w-2xl text-sm leading-6 text-[#777]">
-              Lance une première zone, qualifie les meilleurs scores et fais avancer le pipeline sans repartir de zéro à chaque fois.
+              Lancez une première zone, qualifiez les meilleurs scores et faites avancer le pipeline sans repartir de zéro à chaque fois.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
@@ -379,7 +466,7 @@ export default function HomePage() {
                 className="rounded-xl px-5 py-3 text-sm font-semibold text-black transition hover:opacity-90"
                 style={{ background: "#C9A84C" }}
               >
-                Demander un accès
+                Essai gratuit de 10 jours
               </Link>
               <a
                 href="#exemple"
@@ -402,9 +489,6 @@ export default function HomePage() {
             </Link>
             <Link href="/legal/loi25" className="hover:text-[#C9A84C] transition-colors">
               Confidentialité (Loi 25)
-            </Link>
-            <Link href="/legal/rgpd" className="hover:text-[#C9A84C] transition-colors">
-              RGPD
             </Link>
           </div>
         </div>

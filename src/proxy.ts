@@ -1,22 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
-const PUBLIC_PATHS = [
-  "/",
-  "/login",
-  "/signup",
-  "/auth/callback",
-  "/demo",
-  "/forgot-password",
-  "/reset-password",
-  "/mentions-legales",
-  "/legal",
-];
-
-function isPublicPath(pathname: string) {
-  return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-}
-
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({
     request,
@@ -51,9 +35,8 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname, search } = request.nextUrl;
-
-  if (!user && !isPublicPath(pathname)) {
+  if (!user) {
+    const { pathname, search } = request.nextUrl;
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", `${pathname}${search}`);
     return NextResponse.redirect(loginUrl);
@@ -62,8 +45,10 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
+// Seules les routes réellement protégées passent par ce middleware : les pages
+// publiques (accueil, légal, robots.txt, sitemap.xml, 404...) ne doivent jamais
+// être redirigées vers /login. Chaque route listée ici a de toute façon aussi
+// son propre garde-fou (redirect si !user) au niveau de la page/layout.
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|_next/data|api/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff2?|ttf|eot|css|js|map)$).*)",
-  ],
+  matcher: ["/dashboard/:path*", "/prospects/:path*", "/zones/:path*", "/resubscribe/:path*"],
 };
