@@ -7,6 +7,7 @@ Usage :
   python scripts/geocode_prospects.py --batch 200   # par lots de 200
   python scripts/geocode_prospects.py --dry-run     # affiche sans écrire
   python scripts/geocode_prospects.py --reset-skip  # recommence même les adresses déjà tentées
+  python scripts/geocode_prospects.py --region Montérégie  # limiter à une région
 """
 import os
 import json
@@ -147,18 +148,19 @@ def process_batch(
     skip_ids: set,
     session_total: int,
     session_geocoded: int,
+    region: str | None = None,
 ) -> tuple[int, int, bool]:
     """Crée un client Supabase frais, traite un lot. Retourne (traités, géocodés, terminé)."""
     supa = _make_supa()
 
     # Récupère un plus grand pool pour filtrer les IDs déjà tentés localement
     fetch_limit = max(batch_size * 3, 600)
-    result = supa.table("prospects") \
+    query = supa.table("prospects") \
         .select("id, adresse, municipalite, code_postal") \
-        .is_("latitude", "null") \
-        .order("id", desc=True) \
-        .limit(fetch_limit) \
-        .execute()
+        .is_("latitude", "null")
+    if region:
+        query = query.eq("region_administrative", region)
+    result = query.order("id", desc=True).limit(fetch_limit).execute()
 
     all_prospects = result.data or []
     # Exclure les IDs déjà tentés
@@ -224,14 +226,20 @@ def main():
     parser.add_argument("--batch",      type=int,  default=200, help="Taille de chaque lot")
     parser.add_argument("--dry-run",    action="store_true",    help="Simuler sans écrire dans Supabase")
     parser.add_argument("--reset-skip", action="store_true",    help="Recommencer même les adresses déjà tentées")
+    parser.add_argument("--region",     type=str,  default=None, help="Limiter à une region_administrative (ex: Montérégie)")
     args = parser.parse_args()
 
     if args.reset_skip and GEOCODE_SKIP_FILE.exists():
         GEOCODE_SKIP_FILE.unlink()
         print("⚠  Liste des IDs tentés effacée — recommence depuis le début.")
 
-    supa_init = _make_supa()
-    count_result = supa_init.table("prospects").select("id", count="exact").is_("latitude", "null").execute()
+    def _count_query():
+        q = _make_supa().table("prospects").select("id", count="exact").is_("latitude", "null")
+        if args.region:
+            q = q.eq("region_administrative", args.region)
+        return q.execute()
+
+    count_result = _count_query()
     total_sans_coords = count_result.count or 0
 
     if total_sans_coords == 0:
@@ -257,6 +265,7 @@ def main():
             processed, geocoded, done = process_batch(
                 args.batch, args.dry_run, cache, skip_ids,
                 session_processed, session_geocoded,
+                region=args.region,
             )
 
             session_processed += processed
@@ -267,8 +276,7 @@ def main():
                 print("\n\n✓ Géocodage terminé — tous les prospects ont été traités.")
                 break
 
-            supa_check = _make_supa()
-            remaining_result = supa_check.table("prospects").select("id", count="exact").is_("latitude", "null").execute()
+            remaining_result = _count_query()
             remaining = remaining_result.count or 0
             untried  = max(0, remaining - len(skip_ids))
             eta_min  = round(untried * 1.1 / 60)
@@ -281,8 +289,7 @@ def main():
     except KeyboardInterrupt:
         _save_cache(cache)
         _save_skip(skip_ids)
-        supa_check = _make_supa()
-        remaining_result = supa_check.table("prospects").select("id", count="exact").is_("latitude", "null").execute()
+        remaining_result = _count_query()
         remaining = remaining_result.count or 0
         print(f"\n\n⏸  Arrêté proprement.")
         print(f"   Session : {session_geocoded}/{session_processed} géocodés")
