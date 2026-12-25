@@ -141,6 +141,20 @@ def _make_supa():
     return create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
 
 
+def _retry(fn, attempts: int = 5):
+    """Réessaie un appel Supabase en absorbant les coupures réseau transitoires
+    (ex: WinError 10054 / httpx.ReadError) qui sinon tuent le job de plusieurs heures."""
+    for attempt in range(attempts):
+        try:
+            return fn()
+        except Exception as e:
+            if attempt == attempts - 1:
+                raise
+            wait = 5 * (attempt + 1)
+            print(f"\n  ↺ Supabase réseau ({type(e).__name__}), retry dans {wait}s…", flush=True)
+            time.sleep(wait)
+
+
 def process_batch(
     batch_size: int,
     dry_run: bool,
@@ -160,7 +174,8 @@ def process_batch(
         .is_("latitude", "null")
     if region:
         query = query.eq("region_administrative", region)
-    result = query.order("id", desc=True).limit(fetch_limit).execute()
+    query = query.order("id", desc=True).limit(fetch_limit)
+    result = _retry(query.execute)
 
     all_prospects = result.data or []
     # Exclure les IDs déjà tentés
@@ -210,11 +225,12 @@ def process_batch(
     if pending_upsert and not dry_run:
         supa = _make_supa()
         for row in pending_upsert:
-            supa.table("prospects").update({
+            update = supa.table("prospects").update({
                 "latitude": row["latitude"],
                 "longitude": row["longitude"],
                 "code_postal": row["code_postal"],
-            }).eq("id", row["id"]).execute()
+            }).eq("id", row["id"])
+            _retry(update.execute)
 
     _save_cache(cache)
     _save_skip(skip_ids)
@@ -237,7 +253,7 @@ def main():
         q = _make_supa().table("prospects").select("id", count="exact").is_("latitude", "null")
         if args.region:
             q = q.eq("region_administrative", args.region)
-        return q.execute()
+        return _retry(q.execute)
 
     count_result = _count_query()
     total_sans_coords = count_result.count or 0
@@ -261,12 +277,22 @@ def main():
 
     try:
         while True:
-            print(f"\n[Lot {lot}]", flush=True)
-            processed, geocoded, done = process_batch(
-                args.batch, args.dry_run, cache, skip_ids,
-                session_processed, session_geocoded,
-                region=args.region,
-            )
+            try:
+                print(f"\n[Lot {lot}]", flush=True)
+                processed, geocoded, done = process_batch(
+                    args.batch, args.dry_run, cache, skip_ids,
+                    session_processed, session_geocoded,
+                    region=args.region,
+                )
+            except KeyboardInterrupt:
+                raise
+            except Exception as e:
+                # Panne réseau prolongée ayant épuisé les retries de _retry() :
+                # on n'abandonne pas un job de plusieurs heures pour un aléa
+                # transitoire. Progrès déjà sauvegardé dans process_batch.
+                print(f"\n  ✗ Lot échoué ({type(e).__name__}: {e}) — retry dans 30s…", flush=True)
+                time.sleep(30)
+                continue
 
             session_processed += processed
             session_geocoded  += geocoded
@@ -276,7 +302,11 @@ def main():
                 print("\n\n✓ Géocodage terminé — tous les prospects ont été traités.")
                 break
 
-            remaining_result = _count_query()
+            try:
+                remaining_result = _count_query()
+            except Exception as e:
+                print(f"\n  ✗ Comptage échoué ({type(e).__name__}) — poursuite sans ETA.", flush=True)
+                continue
             remaining = remaining_result.count or 0
             untried  = max(0, remaining - len(skip_ids))
             eta_min  = round(untried * 1.1 / 60)
