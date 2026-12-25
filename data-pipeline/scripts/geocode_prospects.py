@@ -163,8 +163,18 @@ def process_batch(
     session_total: int,
     session_geocoded: int,
     region: str | None = None,
-) -> tuple[int, int, bool]:
-    """Crée un client Supabase frais, traite un lot. Retourne (traités, géocodés, terminé)."""
+    cursor_id: int | None = None,
+) -> tuple[int, int, bool, int | None]:
+    """Crée un client Supabase frais, traite un lot. Retourne (traités, géocodés, terminé, nouveau curseur).
+
+    cursor_id avance strictement vers le bas de l'espace des id (id < cursor_id) à
+    chaque appel, indépendamment des IDs déjà tentés (skip_ids). Sans ça, une fois que
+    les ~600 lignes au sommet de la fenêtre (triée par id desc) sont toutes des échecs
+    déjà tentés (latitude toujours null mais skip_ids les exclut côté client), la
+    requête SQL continue de renvoyer exactement les mêmes lignes à chaque appel — la
+    liste filtrée est alors vide et on déclare "terminé" à tort alors qu'il reste des
+    dizaines de milliers de lignes plus bas dans l'espace des id.
+    """
     supa = _make_supa()
 
     # Récupère un plus grand pool pour filtrer les IDs déjà tentés localement
@@ -174,15 +184,26 @@ def process_batch(
         .is_("latitude", "null")
     if region:
         query = query.eq("region_administrative", region)
+    if cursor_id is not None:
+        query = query.lt("id", cursor_id)
     query = query.order("id", desc=True).limit(fetch_limit)
     result = _retry(query.execute)
 
     all_prospects = result.data or []
+
+    if not all_prospects:
+        return 0, 0, True, cursor_id  # Plus rien à traiter, quel que soit skip_ids
+
+    new_cursor = min(p["id"] for p in all_prospects)
+
     # Exclure les IDs déjà tentés
     prospects = [p for p in all_prospects if p["id"] not in skip_ids][:batch_size]
 
     if not prospects:
-        return 0, 0, True  # Plus rien à traiter
+        # Fenêtre entièrement composée d'échecs déjà tentés — pas "terminé", juste
+        # rien à faire ici ; le curseur avance pour que le prochain appel regarde
+        # plus bas dans l'espace des id.
+        return 0, 0, False, new_cursor
 
     geocoded = 0
     skipped  = 0
@@ -234,7 +255,7 @@ def process_batch(
 
     _save_cache(cache)
     _save_skip(skip_ids)
-    return len(prospects), geocoded, False
+    return len(prospects), geocoded, False, new_cursor
 
 
 def main():
@@ -273,16 +294,17 @@ def main():
     cache = _load_cache()
     session_processed = 0
     session_geocoded  = 0
+    cursor_id: int | None = None
     lot = 1
 
     try:
         while True:
             try:
                 print(f"\n[Lot {lot}]", flush=True)
-                processed, geocoded, done = process_batch(
+                processed, geocoded, done, cursor_id = process_batch(
                     args.batch, args.dry_run, cache, skip_ids,
                     session_processed, session_geocoded,
-                    region=args.region,
+                    region=args.region, cursor_id=cursor_id,
                 )
             except KeyboardInterrupt:
                 raise
@@ -304,17 +326,14 @@ def main():
 
             try:
                 remaining_result = _count_query()
+                remaining = remaining_result.count or 0
+                print(f"\n  Sans coords : {remaining}", flush=True)
             except Exception as e:
                 print(f"\n  ✗ Comptage échoué ({type(e).__name__}) — poursuite sans ETA.", flush=True)
-                continue
-            remaining = remaining_result.count or 0
-            untried  = max(0, remaining - len(skip_ids))
-            eta_min  = round(untried * 1.1 / 60)
-            print(f"\n  Sans coords : {remaining} | Non encore tentés : {untried} (~{eta_min} min)", flush=True)
-
-            if untried == 0:
-                print(f"\n✓ Toutes les adresses ont été tentées. {session_geocoded} géocodées au total.")
-                break
+                # skip_ids est partagé entre toutes les régions/exécutions : on ne
+                # peut pas en déduire un "non encore tentés" fiable par région, donc
+                # on ne s'en sert plus comme condition d'arrêt — seul le flag `done`
+                # de process_batch (épuisement réel de l'espace des id) arrête la boucle.
 
     except KeyboardInterrupt:
         _save_cache(cache)
