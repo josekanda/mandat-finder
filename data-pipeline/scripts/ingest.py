@@ -559,20 +559,37 @@ def join_all(code_postal: str, code_geo: str | None = None) -> pd.DataFrame:
     return normalize_and_join(mamh, cad, trans, req)
 
 
-def score_row(row) -> int:
+def score_row(row, age_score: int = 0) -> int:
+    """Grille sur 100 : détention (40) + âge (20, voir rescore.py) + 2-6 logements (15)
+    + évaluation (15) + société (10). L'âge du bâtiment se calcule par percentile au
+    sein du secteur (code postal 3 caractères) et n'est donc pas connu à l'ingestion
+    d'une seule adresse : il faut lancer rescore.py après l'ingestion pour l'obtenir."""
     s = 0
-    annee = row.get("annee_construction")
-    if annee is not None and annee <= 1960:
+    annees_detention = row.get("annees_detention") or 0
+    if annees_detention >= 25:
         s += 40
-    if (row.get("annees_detention") or 0) > 15:
+    elif annees_detention >= 15:
         s += 25
-    if (row.get("ratio_evaluation_marche") or 0) > 1.0:
+    elif annees_detention >= 10:
         s += 15
-    if row.get("is_societe"):
-        s += 10
+    elif annees_detention >= 5:
+        s += 5
+
+    s += age_score
+
     nb = row.get("nb_logements") or 0
     if 2 <= nb <= 6:
+        s += 15
+
+    evaluation = row.get("evaluation_municipale") or 0
+    if evaluation >= 1_000_000:
+        s += 15
+    elif evaluation >= 500_000:
         s += 10
+
+    if row.get("is_societe"):
+        s += 10
+
     return min(s, 100)
 
 
