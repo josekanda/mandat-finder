@@ -17,9 +17,10 @@ function compareValues(a: string | number | null, b: string | number | null) {
 }
 
 function scoreBadgeClass(score: number | null) {
-  if ((score ?? 0) >= 80) return "bg-emerald-100 text-emerald-800";
-  if ((score ?? 0) >= 60) return "bg-amber-100 text-amber-800";
-  return "bg-neutral-100 text-neutral-700";
+  const s = score ?? 0;
+  if (s >= 80) return "bg-[#C9A84C]/20 text-[#C9A84C] border border-[#C9A84C]/30";
+  if (s >= 60) return "bg-emerald-500/15 text-emerald-400 border border-emerald-500/25";
+  return "bg-[#1C1C1C] text-[#777] border border-[#272727]";
 }
 
 // Badges de signaux : donne un aperçu de ce qui contribue au score (détention,
@@ -105,18 +106,18 @@ export default function ProspectsTable({
   const columnCount = sortableHeaders.length + 1; // + colonne Signaux (non triable)
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
-      <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-4">
+    <div className="overflow-hidden rounded-2xl border border-[#272727] bg-[#141414] shadow-sm">
+      <div className="flex items-center justify-between border-b border-[#272727] px-5 py-4">
         <div>
-          <h2 className="text-base font-semibold text-neutral-950">Liste triable</h2>
-          <p className="mt-1 text-sm text-neutral-500">
+          <h2 className="text-base font-semibold text-[#F0F0F0]">Liste triable</h2>
+          <p className="mt-1 text-sm text-[#777]">
             Survole une ligne pour centrer la carte.
           </p>
         </div>
         <button
           type="button"
           onClick={() => exportCsv(sortedProspects)}
-          className="rounded-lg border border-neutral-200 px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100"
+          className="rounded-lg border border-[#272727] px-3 py-2 text-sm font-medium text-[#999] transition hover:border-[#C9A84C] hover:text-[#C9A84C]"
         >
           Exporter CSV
         </button>
@@ -124,17 +125,17 @@ export default function ProspectsTable({
 
       <div className="overflow-x-auto">
         <table className="min-w-full text-sm">
-          <thead className="bg-neutral-50 text-left text-neutral-500">
+          <thead className="bg-[#1C1C1C] text-left text-[#777]">
             <tr>
               {sortableHeaders.map((header) => (
                 <th key={header.key} className="px-5 py-3 font-medium">
                   <button
                     type="button"
                     onClick={() => handleSort(header.key)}
-                    className="inline-flex items-center gap-2 text-left hover:text-neutral-900"
+                    className="inline-flex items-center gap-2 text-left hover:text-[#F0F0F0]"
                   >
                     <span>{header.label}</span>
-                    <span className="text-xs text-neutral-400">
+                    <span className="text-xs text-[#555]">
                       {sortKey === header.key ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}
                     </span>
                   </button>
@@ -147,7 +148,7 @@ export default function ProspectsTable({
           <tbody>
             {sortedProspects.length === 0 ? (
               <tr>
-                <td colSpan={columnCount} className="px-5 py-10 text-center text-neutral-500">
+                <td colSpan={columnCount} className="px-5 py-10 text-center text-[#777]">
                   Aucun prospect à afficher pour le moment.
                 </td>
               </tr>
@@ -161,8 +162,8 @@ export default function ProspectsTable({
                 return (
                   <tr
                     key={prospect.id}
-                    className={`border-t border-neutral-100 transition-colors ${
-                      isHovered ? "bg-blue-50" : hasCoords ? "cursor-pointer hover:bg-neutral-50" : ""
+                    className={`border-t border-[#1C1C1C] transition-colors ${
+                      isHovered ? "bg-[#1A1A1A]" : hasCoords ? "cursor-pointer hover:bg-[#1A1A1A]" : ""
                     }`}
                     onMouseEnter={() => hasCoords && onHover?.(prospect.id)}
                     onMouseLeave={() => onHover?.(null)}
@@ -170,28 +171,28 @@ export default function ProspectsTable({
                     <td className="px-5 py-4">
                       <Link
                         href={`/prospects/${prospect.id}`}
-                        className="font-medium text-neutral-900 hover:underline"
+                        className="font-medium text-[#F0F0F0] hover:text-[#C9A84C] hover:underline"
                         onClick={(e) => e.stopPropagation()}
                       >
                         {prospect.adresse ? formatAdresse(prospect.adresse) : "Adresse inconnue"}
                       </Link>
                       {!hasCoords && (
-                        <span className="ml-2 text-xs text-neutral-400">sans GPS</span>
+                        <span className="ml-2 text-xs text-[#555]">sans GPS</span>
                       )}
                     </td>
-                    <td className="px-5 py-4 text-neutral-600">{formatCodePostal(prospect.code_postal)}</td>
-                    <td className="px-5 py-4 text-neutral-600">{prospect.municipalite ?? "—"}</td>
+                    <td className="px-5 py-4 text-[#777]">{formatCodePostal(prospect.code_postal)}</td>
+                    <td className="px-5 py-4 text-[#777]">{prospect.municipalite ?? "—"}</td>
                     <td className="px-5 py-4">
                       <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${scoreBadgeClass(prospect.score)}`}>
                         {prospect.score ?? "—"}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-neutral-600">{prospect.annee_construction ?? "—"}</td>
-                    <td className="px-5 py-4 text-neutral-600">{formatStatut(prospect.statut)}</td>
+                    <td className="px-5 py-4 text-[#777]">{prospect.annee_construction ?? "—"}</td>
+                    <td className="px-5 py-4 text-[#777]">{formatStatut(prospect.statut)}</td>
                     <td className="px-5 py-4">
                       <div className="flex flex-wrap gap-1">
                         {signalBadges(prospect).map((b) => (
-                          <span key={b} className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-600">
+                          <span key={b} className="rounded-full border border-[#272727] bg-[#1C1C1C] px-2 py-0.5 text-xs text-[#999]">
                             {b}
                           </span>
                         ))}

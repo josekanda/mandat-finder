@@ -124,22 +124,22 @@ export default function ProspectsMap({
   }, [hoveredId, points]);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
-      <div className="border-b border-neutral-200 px-5 py-4">
-        <h2 className="text-base font-semibold text-neutral-950">Carte</h2>
-        <p className="mt-1 text-sm text-neutral-500">
+    <div className="overflow-hidden rounded-2xl border border-[#272727] bg-[#141414] shadow-sm">
+      <div className="border-b border-[#272727] px-5 py-4">
+        <h2 className="text-base font-semibold text-[#F0F0F0]">Carte</h2>
+        <p className="mt-1 text-sm text-[#777]">
           Survole une ligne du tableau pour centrer et ouvrir le détail.
         </p>
       </div>
 
       {points.length === 0 ? (
-        <div className="flex h-[540px] items-center justify-center px-6 text-center text-sm text-neutral-500">
+        <div className="flex h-[540px] items-center justify-center px-6 text-center text-sm text-[#777]">
           Aucun prospect géolocalisé pour le moment.
         </div>
       ) : (
         <div className="relative">
           <div ref={mapContainerRef} className="h-[540px] w-full" />
-          <div className="pointer-events-none absolute left-4 top-4 rounded-xl bg-white/90 px-3 py-2 text-xs text-neutral-600 shadow-sm backdrop-blur">
+          <div className="pointer-events-none absolute left-4 top-4 rounded-xl bg-[#141414]/90 px-3 py-2 text-xs text-[#999] shadow-sm backdrop-blur">
             Vert = chaud · Orange = moyen · Gris = faible
           </div>
         </div>

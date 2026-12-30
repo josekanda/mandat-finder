@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import * as Sentry from "@sentry/nextjs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -134,9 +136,18 @@ export default async function ZonesPage({ searchParams }: PageProps) {
     .limit(200);
 
   if (error) {
+    Sentry.captureException(error);
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-6">
-        <p className="text-sm text-red-700">Impossible de charger les zones : {error.message}</p>
+      <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6">
+        <h1 className="text-xl font-semibold text-red-400">Zones</h1>
+        <p className="mt-2 text-sm text-red-400/80">Erreur de chargement, réessayer.</p>
+        <p className="mt-1 text-xs text-red-400/60">{error.message}</p>
+        <Link
+          href="/zones"
+          className="mt-4 inline-block rounded-lg border border-red-500/40 px-3 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/10"
+        >
+          Réessayer
+        </Link>
       </div>
     );
   }
@@ -162,43 +173,43 @@ export default async function ZonesPage({ searchParams }: PageProps) {
       </section>
 
       {errorCode && ERROR_MESSAGES[errorCode] && (
-        <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-400">
           {ERROR_MESSAGES[errorCode]}
         </div>
       )}
 
       <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-neutral-500">Zones configurées</p>
-          <p className="mt-3 text-3xl font-semibold text-neutral-950">{zones.length}</p>
-          <p className="mt-2 text-xs text-neutral-500">{Object.keys(byRegion).length} région{Object.keys(byRegion).length > 1 ? "s" : ""}</p>
+        <div className="rounded-2xl border border-[#272727] bg-[#141414] p-5 shadow-sm">
+          <p className="text-sm text-[#777]">Zones configurées</p>
+          <p className="mt-3 text-3xl font-semibold text-[#F0F0F0]">{zones.length}</p>
+          <p className="mt-2 text-xs text-[#777]">{Object.keys(byRegion).length} région{Object.keys(byRegion).length > 1 ? "s" : ""}</p>
         </div>
-        <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-neutral-500">Zones actives</p>
-          <p className="mt-3 text-3xl font-semibold text-neutral-950">{actives.length}</p>
-          <p className="mt-2 text-xs text-neutral-500">Périmètre actuellement exploité</p>
+        <div className="rounded-2xl border border-[#272727] bg-[#141414] p-5 shadow-sm">
+          <p className="text-sm text-[#777]">Zones actives</p>
+          <p className="mt-3 text-3xl font-semibold text-[#F0F0F0]">{actives.length}</p>
+          <p className="mt-2 text-xs text-[#777]">Périmètre actuellement exploité</p>
         </div>
-        <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-neutral-500">Régions couvertes</p>
-          <p className="mt-3 text-3xl font-semibold text-neutral-950">{Object.keys(byRegion).length}</p>
-          <p className="mt-2 text-xs text-neutral-500">Régions administratives</p>
+        <div className="rounded-2xl border border-[#272727] bg-[#141414] p-5 shadow-sm">
+          <p className="text-sm text-[#777]">Régions couvertes</p>
+          <p className="mt-3 text-3xl font-semibold text-[#F0F0F0]">{Object.keys(byRegion).length}</p>
+          <p className="mt-2 text-xs text-[#777]">Régions administratives</p>
         </div>
       </section>
 
       <section className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <div className="space-y-4">
           {zones.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-neutral-300 bg-white p-10 text-center text-sm text-neutral-500">
+            <div className="rounded-2xl border border-dashed border-[#272727] bg-[#141414] p-10 text-center text-sm text-[#777]">
               Aucune zone configurée — ajoute ta première zone ci-contre.
             </div>
           ) : (
             Object.entries(byRegion).map(([region, regionZones]) => (
-              <div key={region} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
-                <div className="border-b border-neutral-100 bg-neutral-50 px-5 py-3">
-                  <h2 className="text-sm font-semibold text-neutral-700">{region}</h2>
+              <div key={region} className="overflow-hidden rounded-2xl border border-[#272727] bg-[#141414] shadow-sm">
+                <div className="border-b border-[#272727] bg-[#1C1C1C] px-5 py-3">
+                  <h2 className="text-sm font-semibold text-[#F0F0F0]">{region}</h2>
                 </div>
                 <table className="min-w-full text-sm">
-                  <thead className="text-left text-neutral-500">
+                  <thead className="text-left text-[#777]">
                     <tr>
                       <th className="px-5 py-2.5 font-medium">Préfixe postal</th>
                       <th className="px-5 py-2.5 font-medium">Ville</th>
@@ -208,13 +219,13 @@ export default async function ZonesPage({ searchParams }: PageProps) {
                   </thead>
                   <tbody>
                     {regionZones.map((zone) => (
-                      <tr key={zone.id} className="border-t border-neutral-100">
+                      <tr key={zone.id} className="border-t border-[#1C1C1C]">
                         <td className="px-5 py-3">
-                          <span className="rounded bg-neutral-100 px-2 py-0.5 font-mono text-sm font-semibold text-neutral-900">
+                          <span className="rounded bg-[#1C1C1C] px-2 py-0.5 font-mono text-sm font-semibold text-[#F0F0F0]">
                             {zone.code_postal ?? "—"}
                           </span>
                         </td>
-                        <td className="px-5 py-3 text-neutral-600">{zone.ville ?? "—"}</td>
+                        <td className="px-5 py-3 text-[#777]">{zone.ville ?? "—"}</td>
                         <td className="px-5 py-3">
                           <form action={toggleZone}>
                             <input type="hidden" name="id" value={zone.id} />
@@ -229,7 +240,7 @@ export default async function ZonesPage({ searchParams }: PageProps) {
                             >
                               <span
                                 className={`relative h-5 w-9 rounded-full transition ${
-                                  zone.actif ? "bg-emerald-500" : "bg-neutral-300"
+                                  zone.actif ? "bg-emerald-500" : "bg-[#272727]"
                                 }`}
                               >
                                 <span
@@ -238,7 +249,7 @@ export default async function ZonesPage({ searchParams }: PageProps) {
                                   }`}
                                 />
                               </span>
-                              <span className={`text-xs font-medium ${zone.actif ? "text-emerald-700" : "text-neutral-500"}`}>
+                              <span className={`text-xs font-medium ${zone.actif ? "text-emerald-400" : "text-[#777]"}`}>
                                 {zone.actif ? "Active" : "Inactive"}
                               </span>
                             </button>
@@ -249,7 +260,7 @@ export default async function ZonesPage({ searchParams }: PageProps) {
                             <input type="hidden" name="id" value={zone.id} />
                             <ConfirmSubmitButton
                               confirmMessage={`Supprimer cette zone (${zone.code_postal ?? zone.ville ?? zone.region_administrative}) ? Cette action est irréversible.`}
-                              className="text-xs text-neutral-400 hover:text-red-600 transition"
+                              className="text-xs text-[#555] hover:text-red-500 transition"
                             >
                               Supprimer
                             </ConfirmSubmitButton>
@@ -265,19 +276,19 @@ export default async function ZonesPage({ searchParams }: PageProps) {
         </div>
 
         <div className="space-y-4">
-          <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
-            <h2 className="text-base font-semibold text-neutral-950">Ajouter une zone</h2>
-            <p className="mt-1 text-sm text-neutral-500">
+          <div className="rounded-2xl border border-[#272727] bg-[#141414] p-6 shadow-sm">
+            <h2 className="text-base font-semibold text-[#F0F0F0]">Ajouter une zone</h2>
+            <p className="mt-1 text-sm text-[#777]">
               Le préfixe postal FSA correspond aux 3 premiers caractères (ex&nbsp;: H2S, H1S, G1K).
             </p>
 
             <form action={addZone} className="mt-5 space-y-4">
               <div>
-                <label className="mb-1 block text-sm font-medium text-neutral-700">Région administrative</label>
+                <label className="mb-1 block text-sm font-medium text-[#999]">Région administrative</label>
                 <select
                   name="region_administrative"
                   required
-                  className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-neutral-950"
+                  className="w-full rounded-lg border border-[#272727] bg-[#1C1C1C] px-3 py-2 text-sm text-[#F0F0F0] outline-none focus:border-[#C9A84C]"
                 >
                   <option value="">— Choisir —</option>
                   {REGIONS_QC.map((r) => (
@@ -287,49 +298,49 @@ export default async function ZonesPage({ searchParams }: PageProps) {
               </div>
 
               <div>
-                <label className="mb-1 block text-sm font-medium text-neutral-700">
-                  Préfixe postal FSA (3 car.) <span className="text-neutral-400 font-normal">(optionnel)</span>
+                <label className="mb-1 block text-sm font-medium text-[#999]">
+                  Préfixe postal FSA (3 car.) <span className="font-normal text-[#555]">(optionnel)</span>
                 </label>
                 <input
                   type="text"
                   name="code_postal"
                   maxLength={3}
                   placeholder="ex : H2S  (optionnel)"
-                  className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 font-mono text-sm uppercase text-neutral-900 outline-none focus:border-neutral-950"
+                  className="w-full rounded-lg border border-[#272727] bg-[#1C1C1C] px-3 py-2 font-mono text-sm uppercase text-[#F0F0F0] outline-none focus:border-[#C9A84C]"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-sm font-medium text-neutral-700">
-                  Ville / Arrondissement <span className="text-neutral-400 font-normal">(optionnel)</span>
+                <label className="mb-1 block text-sm font-medium text-[#999]">
+                  Ville / Arrondissement <span className="font-normal text-[#555]">(optionnel)</span>
                 </label>
                 <input
                   type="text"
                   name="ville"
                   placeholder="ex : Rosemont, Plateau-Mont-Royal"
-                  className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-neutral-950"
+                  className="w-full rounded-lg border border-[#272727] bg-[#1C1C1C] px-3 py-2 text-sm text-[#F0F0F0] outline-none focus:border-[#C9A84C]"
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full rounded-lg bg-neutral-950 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-neutral-800"
+                className="w-full rounded-lg bg-[#C9A84C] px-4 py-2.5 text-sm font-medium text-[#141414] transition hover:bg-[#dbbb5c]"
               >
                 Ajouter la zone
               </button>
             </form>
           </div>
 
-          <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
-            <h2 className="text-sm font-semibold text-neutral-950">Exemples de FSA Montréal</h2>
-            <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-neutral-600">
+          <div className="rounded-2xl border border-[#272727] bg-[#141414] p-5 shadow-sm">
+            <h2 className="text-sm font-semibold text-[#F0F0F0]">Exemples de FSA Montréal</h2>
+            <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-[#999]">
               {[
                 ["H2S", "Rosemont"], ["H1S", "Saint-Léonard"], ["H2J", "Plateau-Mont-Royal"],
                 ["H3H", "Ville-Marie"], ["H4E", "Ville-Émard / Côte-Saint-Paul"], ["H8R", "LaSalle"],
               ].map(([fsa, nom]) => (
-                <div key={fsa} className="rounded-lg bg-neutral-50 px-3 py-2">
-                  <span className="font-mono font-semibold text-neutral-900">{fsa}</span>
-                  <span className="ml-2 text-neutral-500">{nom}</span>
+                <div key={fsa} className="rounded-lg bg-[#1C1C1C] px-3 py-2">
+                  <span className="font-mono font-semibold text-[#F0F0F0]">{fsa}</span>
+                  <span className="ml-2 text-[#777]">{nom}</span>
                 </div>
               ))}
             </div>
