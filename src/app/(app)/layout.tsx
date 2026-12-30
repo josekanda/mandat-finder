@@ -1,48 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
-import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/server";
 import { getCurrentAgenceId, getAgenceBillingInfo } from "@/lib/agence";
 import { isWriteAllowed } from "@/lib/subscription";
-import { getStripe } from "@/lib/stripe";
+import { logout, openBillingPortal } from "./compte/actions";
 
 const navItems = [
   { href: "/dashboard", label: "Tableau de bord",  icon: "▦" },
   { href: "/prospects",  label: "Prospects",  icon: "◈" },
   { href: "/zones",      label: "Zones",      icon: "◎" },
+  { href: "/compte",     label: "Mon compte", icon: "⚙" },
 ];
-
-async function logout() {
-  "use server";
-  const supabase = await createClient();
-  await supabase.auth.signOut();
-  revalidatePath("/");
-  redirect("/login");
-}
-
-async function openBillingPortal() {
-  "use server";
-  const supabase = await createClient();
-  const agenceId = await getCurrentAgenceId(supabase);
-  if (!agenceId) redirect("/login");
-
-  const supabaseAdmin = createServiceClient();
-  const { data: agence } = await supabaseAdmin
-    .from("agences")
-    .select("stripe_customer_id")
-    .eq("id", agenceId)
-    .single();
-
-  if (!agence?.stripe_customer_id) redirect("/dashboard");
-
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL!;
-  const portalSession = await getStripe().billingPortal.sessions.create({
-    customer: agence.stripe_customer_id,
-    return_url: `${siteUrl}/dashboard`,
-  });
-
-  redirect(portalSession.url);
-}
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -136,14 +104,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 </div>
                 <span className="text-sm font-semibold text-[#F0F0F0]">Immosignaux</span>
               </Link>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1">
                 {navItems.map((item) => (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className="rounded-lg px-2 py-1 text-xs font-medium text-[#777] hover:text-[#C9A84C]"
+                    aria-label={item.label}
+                    title={item.label}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-base text-[#777] hover:bg-[#1C1C1C] hover:text-[#C9A84C]"
                   >
-                    {item.label}
+                    {item.icon}
                   </Link>
                 ))}
               </div>
