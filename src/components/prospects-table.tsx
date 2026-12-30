@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { ProspectListItem } from "@/app/(app)/prospects/page";
 
-type SortKey = "adresse" | "code_postal" | "score" | "annee_construction" | "statut";
+type SortKey = "adresse" | "code_postal" | "municipalite" | "score" | "annee_construction" | "statut";
 type SortDirection = "asc" | "desc";
 
 function compareValues(a: string | number | null, b: string | number | null) {
@@ -20,10 +20,30 @@ function scoreBadgeClass(score: number | null) {
   return "bg-neutral-100 text-neutral-700";
 }
 
+// Badges de signaux : donne un aperçu de ce qui contribue au score (détention,
+// 2-6 logements, évaluation, société) sans exposer la formule elle-même (P1-2 :
+// on ne change pas le calcul du score ici, juste sa lisibilité).
+function signalBadges(p: ProspectListItem) {
+  const badges: string[] = [];
+  if ((p.annees_detention ?? 0) >= 25) badges.push("25 ans et +");
+  else if ((p.annees_detention ?? 0) >= 10) badges.push(`${p.annees_detention} ans`);
+  if (p.nb_logements != null && p.nb_logements >= 2 && p.nb_logements <= 6) badges.push("2-6 log.");
+  if ((p.evaluation_municipale ?? 0) >= 500_000) badges.push("Éval. élevée");
+  if (p.is_societe) badges.push("Société");
+  return badges;
+}
+
 function exportCsv(prospects: ProspectListItem[]) {
-  const headers = ["id", "adresse", "code_postal", "score", "annee_construction", "statut"];
+  const headers = [
+    "id", "adresse", "code_postal", "municipalite", "score", "annee_construction",
+    "annees_detention", "nb_logements", "evaluation_municipale", "is_societe", "statut",
+  ];
   const rows = prospects.map((p) =>
-    [p.id, p.adresse ?? "", p.code_postal ?? "", p.score ?? "", p.annee_construction ?? "", p.statut ?? ""]
+    [
+      p.id, p.adresse ?? "", p.code_postal ?? "", p.municipalite ?? "", p.score ?? "",
+      p.annee_construction ?? "", p.annees_detention ?? "", p.nb_logements ?? "",
+      p.evaluation_municipale ?? "", p.is_societe ? "oui" : "non", p.statut ?? "",
+    ]
       .map((v) => `"${String(v).replace(/"/g, '""')}"`)
       .join(",")
   );
@@ -58,6 +78,9 @@ export default function ProspectsTable({
     setSortDirection(nextKey === "score" ? "desc" : "asc");
   }
 
+  // Le tri ne s'applique qu'à la page courante : la liste est paginée côté
+  // serveur (P1-1), donc trier au-delà de la page affichée nécessiterait un tri
+  // serveur — hors scope de ce correctif.
   const sortedProspects = useMemo(() => {
     const copy = [...prospects];
     copy.sort((a, b) => {
@@ -70,10 +93,12 @@ export default function ProspectsTable({
   const sortableHeaders: Array<{ key: SortKey; label: string }> = [
     { key: "adresse", label: "Adresse" },
     { key: "code_postal", label: "CP" },
+    { key: "municipalite", label: "Municipalité" },
     { key: "score", label: "Score" },
     { key: "annee_construction", label: "Construit en" },
     { key: "statut", label: "Pipeline" },
   ];
+  const columnCount = sortableHeaders.length + 1; // + colonne Signaux (non triable)
 
   return (
     <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
@@ -111,13 +136,14 @@ export default function ProspectsTable({
                   </button>
                 </th>
               ))}
+              <th className="px-5 py-3 font-medium">Signaux</th>
             </tr>
           </thead>
 
           <tbody>
             {sortedProspects.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-5 py-10 text-center text-neutral-500">
+                <td colSpan={columnCount} className="px-5 py-10 text-center text-neutral-500">
                   Aucun prospect à afficher pour le moment.
                 </td>
               </tr>
@@ -150,6 +176,7 @@ export default function ProspectsTable({
                       )}
                     </td>
                     <td className="px-5 py-4 text-neutral-600">{prospect.code_postal ?? "—"}</td>
+                    <td className="px-5 py-4 text-neutral-600">{prospect.municipalite ?? "—"}</td>
                     <td className="px-5 py-4">
                       <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${scoreBadgeClass(prospect.score)}`}>
                         {prospect.score ?? "—"}
@@ -157,6 +184,15 @@ export default function ProspectsTable({
                     </td>
                     <td className="px-5 py-4 text-neutral-600">{prospect.annee_construction ?? "—"}</td>
                     <td className="px-5 py-4 text-neutral-600">{prospect.statut ?? "découvert"}</td>
+                    <td className="px-5 py-4">
+                      <div className="flex flex-wrap gap-1">
+                        {signalBadges(prospect).map((b) => (
+                          <span key={b} className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-600">
+                            {b}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
                   </tr>
                 );
               })
