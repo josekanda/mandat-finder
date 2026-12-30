@@ -13,7 +13,17 @@ export default function ResetPasswordForm() {
   useEffect(() => {
     const supabase = createClient();
     supabase.auth.getSession().then(({ data }) => {
-      setStatus(data.session ? "ready" : "no_session");
+      // getSession() renvoie n'importe quelle session active, pas seulement une
+      // session de récupération fraîche : un utilisateur déjà connecté qui visite
+      // /reset-password directement (sans lien reçu par courriel) aurait sinon accès
+      // au formulaire sans jamais avoir eu de jeton valide (P2-13 de l'audit). La
+      // vérification du jeton de récupération se fait côté serveur dans
+      // /auth/callback juste avant la redirection ici : une connexion très récente
+      // en est le signal fiable, une session plus ancienne ne l'est pas.
+      const lastSignInAt = data.session?.user.last_sign_in_at;
+      const isFreshRecoverySession =
+        !!lastSignInAt && Date.now() - new Date(lastSignInAt).getTime() < 5 * 60 * 1000;
+      setStatus(isFreshRecoverySession ? "ready" : "no_session");
     });
   }, []);
 
