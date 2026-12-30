@@ -1,6 +1,6 @@
 // src/lib/__tests__/prospect-suivi.test.ts
 import { describe, it, expect } from "vitest";
-import { mergeProspectSuivi, engagedProspectIds } from "../prospect-suivi";
+import { mergeProspectSuivi, engagedProspectIds, groupIdsByEngagedStatut } from "../prospect-suivi";
 
 describe("mergeProspectSuivi", () => {
   it("applique le statut découvert et notes null quand aucune ligne de suivi n'existe", () => {
@@ -45,5 +45,28 @@ describe("engagedProspectIds", () => {
     // filtrer sur statut = 'découvert' via .eq() ne trouvait jamais rien. La bonne
     // approche est d'exclure les ids retournés ici, pas de chercher une ligne explicite.
     expect(engagedProspectIds([])).toEqual([]);
+  });
+});
+
+describe("groupIdsByEngagedStatut", () => {
+  it("regroupe les ids par statut engagé (P0-2 : source unique pour KPI et graphique)", () => {
+    const suivi = [
+      { prospect_id: "p1", statut: "contacté" },
+      { prospect_id: "p2", statut: "rdv" },
+      { prospect_id: "p3", statut: "contacté" },
+      { prospect_id: "p4", statut: "mandat signé" },
+    ];
+    expect(groupIdsByEngagedStatut(suivi)).toEqual({
+      "contacté": ["p1", "p3"],
+      "rdv": ["p2"],
+      "mandat signé": ["p4"],
+    });
+  });
+
+  it("ignore les lignes 'découvert' explicites (le complément se calcule ailleurs)", () => {
+    const suivi = [{ prospect_id: "p1", statut: "découvert" }];
+    expect(groupIdsByEngagedStatut(suivi)).toEqual({
+      "contacté": [], "rdv": [], "mandat signé": [],
+    });
   });
 });

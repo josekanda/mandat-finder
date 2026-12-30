@@ -10,22 +10,13 @@ import {
   Cell,
 } from "recharts";
 import { useRouter } from "next/navigation";
-import { PERIODE_BUCKETS, PERIODE_LABELS } from "@/lib/periode";
+
+export type PeriodeBar = { param: string; label: string; color: string; count: number };
+export type StatutBar = { statut: string; label: string; count: number };
 
 type Props = {
-  prospects: Array<{
-    annee_construction: number | null;
-    statut: string | null;
-    score: number | null;
-  }>;
-};
-
-const STATUT_ORDER = ["découvert", "contacté", "rdv", "mandat signé"];
-const STATUT_LABELS: Record<string, string> = {
-  "découvert": "Découvert",
-  "contacté": "Contacté",
-  "rdv": "RDV",
-  "mandat signé": "Signé",
+  periodeData: PeriodeBar[];
+  statutData: StatutBar[];
 };
 
 function CustomTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value: number }>; label?: string }) {
@@ -38,21 +29,11 @@ function CustomTooltip({ active, payload, label }: { active?: boolean; payload?:
   );
 }
 
-export default function DashboardCharts({ prospects }: Props) {
+// Les deux graphiques et les KPI du tableau de bord partagent désormais les mêmes
+// comptages agrégés côté serveur (voir dashboard/page.tsx) : plus de bucketing
+// client-side sur un échantillon arbitraire de 500 lignes (P0-2 de l'audit).
+export default function DashboardCharts({ periodeData, statutData }: Props) {
   const router = useRouter();
-
-  const decadeData = PERIODE_BUCKETS.map(({ key, color, test }) => ({
-    label: PERIODE_LABELS[key],
-    color,
-    param: key,
-    count: prospects.filter((p) => p.annee_construction != null && test(p.annee_construction)).length,
-  })).filter((d) => d.count > 0);
-
-  const statutData = STATUT_ORDER.map((s) => ({
-    label: STATUT_LABELS[s],
-    statut: s,
-    count: prospects.filter((p) => (p.statut ?? "découvert") === s).length,
-  }));
 
   return (
     <div className="grid gap-6 xl:grid-cols-2">
@@ -64,7 +45,7 @@ export default function DashboardCharts({ prospects }: Props) {
         <div className="mt-4 h-48">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
-              data={decadeData}
+              data={periodeData}
               barCategoryGap="30%"
               style={{ cursor: "pointer" }}
             >
@@ -75,11 +56,12 @@ export default function DashboardCharts({ prospects }: Props) {
                 dataKey="count"
                 radius={[4, 4, 0, 0]}
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                onClick={(data: any) =>
-                  router.push(`/prospects?periode=${encodeURIComponent(data.param)}`)
-                }
+                onClick={(data: any) => {
+                  if (!data.param) return;
+                  router.push(`/prospects?periode=${encodeURIComponent(data.param)}`);
+                }}
               >
-                {decadeData.map((entry) => (
+                {periodeData.map((entry) => (
                   <Cell key={entry.label} fill={entry.color} />
                 ))}
               </Bar>

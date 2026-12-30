@@ -15,6 +15,16 @@ export function engagedProspectIds(suivi: SuiviRow[]): string[] {
   return suivi.filter((s) => ENGAGED_STATUTS.includes(s.statut)).map((s) => s.prospect_id);
 }
 
+export type EngagedStatut = (typeof ENGAGED_STATUTS)[number];
+
+export function groupIdsByEngagedStatut(suivi: SuiviRow[]): Record<EngagedStatut, string[]> {
+  const result: Record<EngagedStatut, string[]> = { "contacté": [], "rdv": [], "mandat signé": [] };
+  for (const s of suivi) {
+    if (s.statut in result) result[s.statut as EngagedStatut].push(s.prospect_id);
+  }
+  return result;
+}
+
 export function mergeProspectSuivi<T extends { id: string }>(
   prospects: T[],
   suivi: SuiviRow[]

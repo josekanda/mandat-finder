@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import * as Sentry from "@sentry/nextjs";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import DashboardCharts from "@/components/dashboard-charts";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import DashboardCharts, { type PeriodeBar, type StatutBar } from "@/components/dashboard-charts";
 import { getZoneFilters } from "@/lib/zones";
 import { getCurrentAgenceId } from "@/lib/agence";
-import { mergeProspectSuivi } from "@/lib/prospect-suivi";
+import { mergeProspectSuivi, groupIdsByEngagedStatut } from "@/lib/prospect-suivi";
+import { PERIODE_BUCKETS, PERIODE_LABELS, periodeRange } from "@/lib/periode";
 
 function formatNumber(value: number) {
   return new Intl.NumberFormat("fr-CA").format(value);
@@ -25,6 +28,27 @@ function scoreBadge(score: number | null) {
   return "bg-[#1C1C1C] text-[#777] border border-[#272727]";
 }
 
+// Compte exact de propriétés correspondant au filtre de zone + un filtre additionnel,
+// sans jamais passer par un échantillon plafonné (P0-2 de l'audit : les KPI et le
+// graphique doivent refléter le total réel, pas un sous-ensemble de 500 lignes).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function countProspects(supabase: SupabaseClient, zoneFilter: string | null, refine?: (q: any) => any) {
+  let q = supabase.from("prospects").select("id", { count: "exact", head: true });
+  if (zoneFilter) q = q.or(zoneFilter);
+  if (refine) q = refine(q);
+  const { count, error } = await q;
+  if (error) {
+    Sentry.captureException(error);
+    return { count: 0, error };
+  }
+  return { count: count ?? 0, error: null as null | Error };
+}
+
+async function countProspectsByIds(supabase: SupabaseClient, zoneFilter: string | null, ids: string[]) {
+  if (ids.length === 0) return { count: 0, error: null as null | Error };
+  return countProspects(supabase, zoneFilter, (q) => q.in("id", ids));
+}
+
 export default async function DashboardPage() {
   const agenceId = await getCurrentAgenceId(await createClient());
   if (!agenceId) redirect("/login");
@@ -32,69 +56,103 @@ export default async function DashboardPage() {
   const zoneFilters = await getZoneFilters(agenceId);
   const zoneFilter = zoneFilters?.orFilter ?? null;
   const fsaPrefixes = zoneFilters?.fsaPrefixes ?? null;
+  const zoneActive = zoneFilters !== null;
 
-  let prospectsQuery = supabase
-    .from("prospects")
-    .select("id, adresse, code_postal, score, annee_construction")
-    .order("score", { ascending: false })
-    .limit(500);
-  if (zoneFilter) prospectsQuery = prospectsQuery.or(zoneFilter);
+  const { data: suiviRows, error: suiviError } = await supabase
+    .from("agence_prospect_suivi")
+    .select("prospect_id, statut")
+    .eq("agence_id", agenceId);
 
-  let chartQuery = supabase
-    .from("prospects")
-    .select("id, annee_construction, score")
-    .limit(500);
-  if (zoneFilter) chartQuery = chartQuery.or(zoneFilter);
+  if (suiviError) {
+    console.error("Erreur lors du chargement du suivi des prospects:", suiviError);
+    Sentry.captureException(suiviError);
+  }
 
-  const { data: prospectsData, error } = await prospectsQuery;
-  const { data: chartProspects } = await chartQuery;
+  const byStatut = groupIdsByEngagedStatut(suiviRows ?? []);
 
-  const prospectIds = (prospectsData ?? []).map((p) => p.id);
-  const chartIds = (chartProspects ?? []).map((p) => p.id);
-  const allIds = [...new Set([...prospectIds, ...chartIds])];
+  const periodeCounts = await Promise.all(
+    PERIODE_BUCKETS.map(({ key }) => {
+      const range = periodeRange(key);
+      return countProspects(supabase, zoneFilter, (q) => {
+        let query = q;
+        if (range.gte != null) query = query.gte("annee_construction", range.gte);
+        if (range.lte != null) query = query.lte("annee_construction", range.lte);
+        return query;
+      });
+    })
+  );
+  const anneeInconnueCount = await countProspects(supabase, zoneFilter, (q) => q.is("annee_construction", null));
 
-  const { data: suiviData } = allIds.length
-    ? await supabase
-        .from("agence_prospect_suivi")
-        .select("prospect_id, statut, notes")
-        .eq("agence_id", agenceId)
-        .in("prospect_id", allIds)
-    : { data: [] };
+  const [totalResult, hotResult, pre1960Result, contactedResult, rdvResult, signeResult, topResult] =
+    await Promise.all([
+      countProspects(supabase, zoneFilter),
+      countProspects(supabase, zoneFilter, (q) => q.gte("score", 70)),
+      countProspects(supabase, zoneFilter, (q) => q.lte("annee_construction", 1960)),
+      countProspectsByIds(supabase, zoneFilter, byStatut["contacté"]),
+      countProspectsByIds(supabase, zoneFilter, byStatut["rdv"]),
+      countProspectsByIds(supabase, zoneFilter, byStatut["mandat signé"]),
+      (async () => {
+        let q = supabase
+          .from("prospects")
+          .select("id, adresse, code_postal, score, annee_construction")
+          .order("score", { ascending: false })
+          .limit(5);
+        if (zoneFilter) q = q.or(zoneFilter);
+        return q;
+      })(),
+    ]);
 
-  const suivi = suiviData ?? [];
-
-  if (error) {
+  if (topResult.error) {
+    Sentry.captureException(topResult.error);
     return (
       <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6">
         <h1 className="text-xl font-semibold text-red-400">Tableau de bord</h1>
-        <p className="mt-2 text-sm text-red-400/80">Impossible de charger les prospects.</p>
-        <p className="mt-1 text-xs text-red-400/60">{error.message}</p>
+        <p className="mt-2 text-sm text-red-400/80">Erreur de chargement, réessayer.</p>
+        <p className="mt-1 text-xs text-red-400/60">{topResult.error.message}</p>
+        <Link
+          href="/dashboard"
+          className="mt-4 inline-block rounded-lg border border-red-500/40 px-3 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/10"
+        >
+          Réessayer
+        </Link>
       </div>
     );
   }
 
-  const rows = mergeProspectSuivi((prospectsData ?? []) as ProspectRow[], suivi);
-  const totalProspects   = rows.length;
-  const hotProspects     = rows.filter((r) => (r.score ?? 0) >= 70).length;
-  const pre1960          = rows.filter((r) => (r.annee_construction ?? Infinity) <= 1960).length;
-  const contacted        = rows.filter((r) =>
-    ["contacté", "rdv", "mandat signé"].includes((r.statut ?? "").toLowerCase())
-  ).length;
+  const totalProspects = totalResult.count;
+  const hotProspects = hotResult.count;
+  const pre1960 = pre1960Result.count;
+  const contactedCount = contactedResult.count + rdvResult.count + signeResult.count;
 
-  const topProspects = rows.slice(0, 5);
-  const zoneActive   = zoneFilters !== null;
-
-  const chartData = mergeProspectSuivi(
-    (chartProspects ?? []) as { id: string; annee_construction: number | null; score: number | null }[],
-    suivi
+  const topProspects = mergeProspectSuivi(
+    (topResult.data ?? []) as ProspectRow[],
+    (suiviRows ?? []).map((s) => ({ prospect_id: s.prospect_id, statut: s.statut }))
   );
+
+  const periodeData: PeriodeBar[] = PERIODE_BUCKETS.map(({ key, color }, i) => ({
+    param: key,
+    label: PERIODE_LABELS[key],
+    color,
+    count: periodeCounts[i].count,
+  }));
+  if (anneeInconnueCount.count > 0) {
+    periodeData.push({ param: "", label: "Année inconnue", color: "#9CA3AF", count: anneeInconnueCount.count });
+  }
+
+  const decouvertCount = Math.max(0, totalProspects - contactedCount);
+  const statutData: StatutBar[] = [
+    { statut: "découvert", label: "Découvert", count: decouvertCount },
+    { statut: "contacté", label: "Contacté", count: contactedResult.count },
+    { statut: "rdv", label: "RDV", count: rdvResult.count },
+    { statut: "mandat signé", label: "Signé", count: signeResult.count },
+  ];
 
   return (
     <div className="space-y-8">
 
       {/* Titre */}
       <section>
-        <p className="text-xs font-semibold uppercase tracking-widest text-[#C9A84C]">Vue d'ensemble</p>
+        <p className="text-xs font-semibold uppercase tracking-widest text-[#C9A84C]">Vue d&apos;ensemble</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#F0F0F0]">Tableau de bord</h1>
         <p className="mt-2 max-w-2xl text-sm text-[#777]">
           Suis les opportunités prioritaires, les bâtiments pré-1960 et les prospects déjà engagés.
@@ -117,10 +175,10 @@ export default async function DashboardPage() {
       {/* KPIs */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          { label: "Propriétés visibles",  value: formatNumber(totalProspects), sub: "Résultats chargés" },
+          { label: "Propriétés visibles",  value: formatNumber(totalProspects), sub: "Correspondant à vos zones" },
           { label: "Prospects ≥ 70 pts",   value: formatNumber(hotProspects),   sub: "Score fort", gold: true },
-          { label: "Bâtiments pré-1960",   value: formatNumber(pre1960),        sub: "Signal pré-1960 (+40 pts)" },
-          { label: "Déjà engagés",         value: formatNumber(contacted),       sub: "Contactés, RDV ou signé" },
+          { label: "Bâtiments pré-1960",   value: formatNumber(pre1960),        sub: "Signal pré-1960 (voir grille de score)" },
+          { label: "Déjà engagés",         value: formatNumber(contactedCount), sub: "Contactés, RDV ou signé" },
         ].map((kpi) => (
           <div
             key={kpi.label}
@@ -209,7 +267,7 @@ export default async function DashboardPage() {
       </section>
 
       <section>
-        <DashboardCharts prospects={chartData ?? []} />
+        <DashboardCharts periodeData={periodeData} statutData={statutData} />
       </section>
     </div>
   );
