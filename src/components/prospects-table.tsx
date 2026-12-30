@@ -111,7 +111,7 @@ export default function ProspectsTable({
         <div>
           <h2 className="text-base font-semibold text-[#F0F0F0]">Liste triable</h2>
           <p className="mt-1 text-sm text-[#777]">
-            Survole une ligne pour centrer la carte.
+            Survolez une ligne pour centrer la carte.
           </p>
         </div>
         <button

@@ -390,7 +390,7 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
           {/* Pipeline */}
           <div className="rounded-2xl border border-[#272727] bg-[#141414] p-6 shadow-sm">
             <h2 className="text-base font-semibold text-[#F0F0F0]">Pipeline</h2>
-            <p className="mt-2 text-sm text-[#777]">Fais évoluer le prospect dans le tunnel commercial.</p>
+            <p className="mt-2 text-sm text-[#777]">Faites évoluer le prospect dans le tunnel commercial.</p>
             <div className="mt-4">
               <ProspectStatusSelect
                 prospectId={p.id}

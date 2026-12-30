@@ -7,7 +7,7 @@ import { resubscribe } from "@/app/resubscribe/actions";
 const ERROR_MESSAGES: Record<string, string> = {
   invalid_form: "Merci de choisir un palier.",
   checkout_failed: "Impossible d'initier le paiement. Réessayez.",
-  checkout_cancelled: "Paiement annulé — ton abonnement reste inactif.",
+  checkout_cancelled: "Paiement annulé — votre abonnement reste inactif.",
 };
 
 export default function ResubscribeForm({ currentPlan }: { currentPlan: "starter" | "pro" | null }) {
@@ -23,7 +23,7 @@ export default function ResubscribeForm({ currentPlan }: { currentPlan: "starter
       className="space-y-4"
     >
       <div>
-        <span className="mb-2 block text-sm font-medium text-[#CCC]">Palier d'abonnement</span>
+        <span className="mb-2 block text-sm font-medium text-[#CCC]">Palier d&apos;abonnement</span>
         <div className="grid grid-cols-2 gap-3">
           {(["starter", "pro"] as const).map((p) => (
             <label

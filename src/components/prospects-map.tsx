@@ -128,7 +128,7 @@ export default function ProspectsMap({
       <div className="border-b border-[#272727] px-5 py-4">
         <h2 className="text-base font-semibold text-[#F0F0F0]">Carte</h2>
         <p className="mt-1 text-sm text-[#777]">
-          Survole une ligne du tableau pour centrer et ouvrir le détail.
+          Survolez une ligne du tableau pour centrer et ouvrir le détail.
         </p>
       </div>
 

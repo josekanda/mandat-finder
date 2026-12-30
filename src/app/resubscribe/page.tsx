@@ -30,9 +30,9 @@ export default async function ResubscribePage() {
     >
       <div className="mx-auto flex min-h-screen max-w-md items-center justify-center px-4 py-10">
         <div className="w-full rounded-3xl border border-[#272727] bg-[#141414] p-8 shadow-2xl">
-          <h1 className="text-2xl font-bold tracking-tight text-[#F0F0F0]">Réabonner ton agence de courtage</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[#F0F0F0]">Réabonner votre agence de courtage</h1>
           <p className="mt-2 text-sm text-[#777]">
-            Ton abonnement est annulé — choisis un palier pour reprendre l&apos;accès en écriture.
+            Votre abonnement est annulé — choisissez un palier pour reprendre l&apos;accès en écriture.
           </p>
 
           <div className="mt-8">

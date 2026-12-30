@@ -168,7 +168,7 @@ export default async function ZonesPage({ searchParams }: PageProps) {
         <p className="text-xs font-semibold uppercase tracking-widest text-[#C9A84C]">Périmètre commercial</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#F0F0F0]">Zones</h1>
         <p className="mt-2 max-w-3xl text-sm text-[#777]">
-          Définis les secteurs surveillés par l&apos;agence de courtage : région administrative, préfixe postal (FSA 3 caractères) et ville.
+          Définissez les secteurs surveillés par l&apos;agence de courtage : région administrative, préfixe postal (FSA 3 caractères) et ville.
         </p>
       </section>
 
@@ -200,7 +200,7 @@ export default async function ZonesPage({ searchParams }: PageProps) {
         <div className="space-y-4">
           {zones.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#272727] bg-[#141414] p-10 text-center text-sm text-[#777]">
-              Aucune zone configurée — ajoute ta première zone ci-contre.
+              Aucune zone configurée — ajoutez votre première zone ci-contre.
             </div>
           ) : (
             Object.entries(byRegion).map(([region, regionZones]) => (
