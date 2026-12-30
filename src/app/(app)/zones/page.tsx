@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getCurrentAgenceId, getAgenceBillingInfo } from "@/lib/agence";
 import { isWriteAllowed, isZoneLimitReached } from "@/lib/subscription";
+import ConfirmSubmitButton from "@/components/confirm-submit-button";
 
 export const metadata: Metadata = { title: "Zones" };
 
@@ -156,7 +157,7 @@ export default async function ZonesPage({ searchParams }: PageProps) {
         <p className="text-xs font-semibold uppercase tracking-widest text-[#C9A84C]">Périmètre commercial</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#F0F0F0]">Zones</h1>
         <p className="mt-2 max-w-3xl text-sm text-[#777]">
-          Définis les secteurs surveillés par l'agence de courtage : région administrative, préfixe postal (FSA 3 caractères) et ville.
+          Définis les secteurs surveillés par l&apos;agence de courtage : région administrative, préfixe postal (FSA 3 caractères) et ville.
         </p>
       </section>
 
@@ -220,20 +221,38 @@ export default async function ZonesPage({ searchParams }: PageProps) {
                             <input type="hidden" name="actif" value={String(zone.actif)} />
                             <button
                               type="submit"
-                              className={`rounded-full px-2.5 py-1 text-xs font-medium transition hover:opacity-80 ${
-                                zone.actif ? "bg-emerald-100 text-emerald-800" : "bg-neutral-100 text-neutral-700"
-                              }`}
+                              role="switch"
+                              aria-checked={zone.actif ?? false}
+                              aria-label={zone.actif ? "Désactiver la zone" : "Activer la zone"}
+                              title={zone.actif ? "Désactiver la zone" : "Activer la zone"}
+                              className="group inline-flex items-center gap-2"
                             >
-                              {zone.actif ? "Active" : "Inactive"}
+                              <span
+                                className={`relative h-5 w-9 rounded-full transition ${
+                                  zone.actif ? "bg-emerald-500" : "bg-neutral-300"
+                                }`}
+                              >
+                                <span
+                                  className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition ${
+                                    zone.actif ? "left-[18px]" : "left-0.5"
+                                  }`}
+                                />
+                              </span>
+                              <span className={`text-xs font-medium ${zone.actif ? "text-emerald-700" : "text-neutral-500"}`}>
+                                {zone.actif ? "Active" : "Inactive"}
+                              </span>
                             </button>
                           </form>
                         </td>
                         <td className="px-5 py-3">
                           <form action={deleteZone}>
                             <input type="hidden" name="id" value={zone.id} />
-                            <button type="submit" className="text-xs text-neutral-400 hover:text-red-600 transition">
+                            <ConfirmSubmitButton
+                              confirmMessage={`Supprimer cette zone (${zone.code_postal ?? zone.ville ?? zone.region_administrative}) ? Cette action est irréversible.`}
+                              className="text-xs text-neutral-400 hover:text-red-600 transition"
+                            >
                               Supprimer
-                            </button>
+                            </ConfirmSubmitButton>
                           </form>
                         </td>
                       </tr>
@@ -305,8 +324,8 @@ export default async function ZonesPage({ searchParams }: PageProps) {
             <h2 className="text-sm font-semibold text-neutral-950">Exemples de FSA Montréal</h2>
             <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-neutral-600">
               {[
-                ["H2S", "Rosemont"], ["H1S", "Mercier"], ["H2J", "Plateau-Mont-Royal"],
-                ["H3H", "Ville-Marie"], ["H4E", "LaSalle"], ["H8R", "Lachine"],
+                ["H2S", "Rosemont"], ["H1S", "Saint-Léonard"], ["H2J", "Plateau-Mont-Royal"],
+                ["H3H", "Ville-Marie"], ["H4E", "Ville-Émard / Côte-Saint-Paul"], ["H8R", "LaSalle"],
               ].map(([fsa, nom]) => (
                 <div key={fsa} className="rounded-lg bg-neutral-50 px-3 py-2">
                   <span className="font-mono font-semibold text-neutral-900">{fsa}</span>
