@@ -90,7 +90,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </aside>
 
         {/* ── Contenu principal ── */}
-        <div className="flex min-h-screen flex-1 flex-col">
+        {/* min-w-0 : sans ça, un enfant large (tableau, bannière) empêche ce
+            conteneur flex de rétrécir et fait défiler toute la page horizontalement
+            sur mobile (P1-5 de l'audit). */}
+        <div className="flex min-h-screen min-w-0 flex-1 flex-col">
 
           {/* Header mobile */}
           <header className="sticky top-0 z-20 border-b border-[#272727] bg-[#0C0C0C]/90 backdrop-blur lg:hidden">

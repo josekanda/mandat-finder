@@ -161,12 +161,12 @@ export default async function DashboardPage() {
 
       {/* Filtre zone actif */}
       {zoneActive && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5">
-          <span className="h-2 w-2 rounded-full bg-emerald-400" />
-          <p className="text-sm text-emerald-400">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+          <p className="min-w-0 flex-1 break-words text-sm text-emerald-400">
             Filtré par zones actives : <span className="font-semibold">{fsaPrefixes!.join(", ")}</span>
           </p>
-          <Link href="/zones" className="ml-auto text-xs text-emerald-400/70 underline underline-offset-2">
+          <Link href="/zones" className="shrink-0 text-xs text-emerald-400/70 underline underline-offset-2">
             Gérer les zones
           </Link>
         </div>
