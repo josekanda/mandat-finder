@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import * as Sentry from "@sentry/nextjs";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -7,6 +8,8 @@ import { getZoneFilters } from "@/lib/zones";
 import { getCurrentAgenceId } from "@/lib/agence";
 import { mergeProspectSuivi, engagedProspectIds } from "@/lib/prospect-suivi";
 import { isPeriodeKey, periodeRange, PERIODE_LABELS } from "@/lib/periode";
+
+export const metadata: Metadata = { title: "Prospects" };
 
 export type ProspectListItem = {
   id: string;

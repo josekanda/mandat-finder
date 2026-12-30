@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -34,6 +35,13 @@ type ProspectDetail = {
 };
 
 type PageProps = { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> };
+
+export async function generateMetadata({ params }: Pick<PageProps, "params">): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = createServiceClient();
+  const { data } = await supabase.from("prospects").select("adresse").eq("id", id).maybeSingle();
+  return { title: data?.adresse ?? "Fiche prospect" };
+}
 
 const ERROR_MESSAGES: Record<string, string> = {
   update_failed: "Impossible de mettre à jour le statut.",

@@ -23,7 +23,10 @@ const description =
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title,
+  title: {
+    default: title,
+    template: "%s · Immosignaux",
+  },
   description,
   openGraph: {
     title,

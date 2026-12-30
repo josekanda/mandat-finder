@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import * as Sentry from "@sentry/nextjs";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -8,6 +9,8 @@ import { getZoneFilters } from "@/lib/zones";
 import { getCurrentAgenceId } from "@/lib/agence";
 import { mergeProspectSuivi, groupIdsByEngagedStatut } from "@/lib/prospect-suivi";
 import { PERIODE_BUCKETS, PERIODE_LABELS, periodeRange } from "@/lib/periode";
+
+export const metadata: Metadata = { title: "Tableau de bord" };
 
 function formatNumber(value: number) {
   return new Intl.NumberFormat("fr-CA").format(value);

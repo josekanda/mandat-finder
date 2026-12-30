@@ -1,4 +1,7 @@
 import Link from "next/link";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Loi 25 et protection des renseignements personnels" };
 
 export default function Loi25Page() {
   return (

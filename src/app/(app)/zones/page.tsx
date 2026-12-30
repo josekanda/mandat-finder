@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getCurrentAgenceId, getAgenceBillingInfo } from "@/lib/agence";
 import { isWriteAllowed, isZoneLimitReached } from "@/lib/subscription";
+
+export const metadata: Metadata = { title: "Zones" };
 
 // Seules les régions effectivement couvertes par le pipeline de données (MAMH)
 // sont proposées : offrir les 17 régions du Québec créerait des zones qui ne

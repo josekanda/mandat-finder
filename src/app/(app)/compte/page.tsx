@@ -1,10 +1,13 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getCurrentAgenceId, getAgenceBillingInfo } from "@/lib/agence";
 import { isWriteAllowed } from "@/lib/subscription";
 import { getPlanConfig, isValidPlan } from "@/lib/plans";
 import { logout, openBillingPortal } from "./actions";
+
+export const metadata: Metadata = { title: "Mon compte" };
 
 const STATUT_LABELS: Record<string, string> = {
   trialing: "Période d'essai",

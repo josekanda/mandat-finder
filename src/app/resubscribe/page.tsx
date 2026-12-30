@@ -1,9 +1,12 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentAgenceId, getAgenceBillingInfo } from "@/lib/agence";
 import ResubscribeForm from "@/components/resubscribe-form";
+
+export const metadata: Metadata = { title: "Réabonnement" };
 
 export default async function ResubscribePage() {
   const supabase = await createClient();
