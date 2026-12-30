@@ -87,7 +87,18 @@ export default async function DashboardPage() {
   );
   const anneeInconnueCount = await countProspects(supabase, zoneFilter, (q) => q.is("annee_construction", null));
 
-  const [totalResult, hotResult, pre1960Result, contactedResult, rdvResult, signeResult, topResult] =
+  // "Jamais contacté" = exclure les prospects déjà engagés (même logique que
+  // prospects/page.tsx pour le statut "découvert", qui n'existe jamais en base).
+  const allEngagedIds = [...byStatut["contacté"], ...byStatut["rdv"], ...byStatut["mandat signé"]];
+  function excludeEngaged<T>(q: T) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return allEngagedIds.length > 0 ? (q as any).not("id", "in", `(${allEngagedIds.join(",")})`) : q;
+  }
+
+  const [
+    totalResult, hotResult, pre1960Result, contactedResult, rdvResult, signeResult,
+    hotDecouvertResult, pre1960DecouvertResult, topResult,
+  ] =
     await Promise.all([
       countProspects(supabase, zoneFilter),
       countProspects(supabase, zoneFilter, (q) => q.gte("score", 70)),
@@ -95,6 +106,8 @@ export default async function DashboardPage() {
       countProspectsByIds(supabase, zoneFilter, byStatut["contacté"]),
       countProspectsByIds(supabase, zoneFilter, byStatut["rdv"]),
       countProspectsByIds(supabase, zoneFilter, byStatut["mandat signé"]),
+      countProspects(supabase, zoneFilter, (q) => excludeEngaged(q.gte("score", 70))),
+      countProspects(supabase, zoneFilter, (q) => excludeEngaged(q.lte("annee_construction", 1960))),
       (async () => {
         let q = supabase
           .from("prospects")
@@ -254,17 +267,38 @@ export default async function DashboardPage() {
         </div>
 
         <div className="rounded-2xl border border-[#272727] bg-[#141414] p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-[#F0F0F0]">Lecture rapide</h2>
+          <h2 className="text-base font-semibold text-[#F0F0F0]">À faire aujourd&apos;hui</h2>
           <div className="mt-4 space-y-3 text-sm">
             {[
-              { title: "Priorité du jour",      body: "Commencer par les scores ≥ 70 et les bâtiments pré-1960 — ce sont les signaux les plus forts." },
-              { title: "Action recommandée",    body: "Ouvre la liste prospects, trie par score et qualifie les fiches une par une." },
-              { title: "Étape suivante",         body: "Mets à jour le statut pipeline dès qu'un contact est lancé." },
-            ].map((c) => (
-              <div key={c.title} className="rounded-xl border border-[#272727] bg-[#1C1C1C] p-4">
-                <p className="font-medium text-[#F0F0F0]">{c.title}</p>
-                <p className="mt-1 text-[#777]">{c.body}</p>
-              </div>
+              {
+                title: "Prospects chauds jamais contactés",
+                count: hotDecouvertResult.count,
+                body: "Score ≥ 70, aucune prise de contact enregistrée — le signal le plus fort.",
+                href: "/prospects?statut=découvert&scoreMin=70",
+              },
+              {
+                title: "Bâtiments pré-1960 jamais contactés",
+                count: pre1960DecouvertResult.count,
+                body: "Détention probable la plus longue, jamais relancés.",
+                href: "/prospects?statut=découvert&periode=pre1960",
+              },
+              {
+                title: "RDV en attente de suivi",
+                count: rdvResult.count,
+                body: "Un rendez-vous a été pris — à faire avancer vers un mandat.",
+                href: "/prospects?statut=rdv",
+              },
+            ].map((item) => (
+              <Link
+                key={item.title}
+                href={item.href}
+                className="block rounded-xl border border-[#272727] bg-[#1C1C1C] p-4 transition hover:border-[#C9A84C]"
+              >
+                <p className="font-medium text-[#F0F0F0]">
+                  <span className="text-[#C9A84C]">{formatNumber(item.count)}</span> — {item.title}
+                </p>
+                <p className="mt-1 text-[#777]">{item.body}</p>
+              </Link>
             ))}
           </div>
         </div>

@@ -30,12 +30,13 @@ export type ProspectListItem = {
 const PAGE_SIZE = 50;
 
 type PageProps = {
-  searchParams: Promise<{ periode?: string; statut?: string; q?: string; page?: string }>;
+  searchParams: Promise<{ periode?: string; statut?: string; q?: string; page?: string; scoreMin?: string }>;
 };
 
 export default async function ProspectsPage({ searchParams }: PageProps) {
-  const { periode, statut, q: qRaw, page: pageRaw } = await searchParams;
+  const { periode, statut, q: qRaw, page: pageRaw, scoreMin: scoreMinRaw } = await searchParams;
   const q = qRaw?.trim() ?? "";
+  const scoreMin = scoreMinRaw ? Number.parseInt(scoreMinRaw, 10) : null;
   const page = Math.max(1, Number.parseInt(pageRaw ?? "1", 10) || 1);
   const agenceId = await getCurrentAgenceId(await createClient());
   if (!agenceId) redirect("/login");
@@ -84,6 +85,7 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
       if (range.lte != null) query = query.lte("annee_construction", range.lte);
     }
     if (q) query = query.ilike("adresse", `%${q}%`);
+    if (scoreMin != null && Number.isFinite(scoreMin)) query = query.gte("score", scoreMin);
     return query;
   }
 
@@ -163,6 +165,7 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
     const params = new URLSearchParams();
     if (periode) params.set("periode", periode);
     if (statut) params.set("statut", statut);
+    if (scoreMinRaw) params.set("scoreMin", scoreMinRaw);
     if (q) params.set("q", q);
     if (targetPage > 1) params.set("page", String(targetPage));
     const qs = params.toString();
@@ -175,7 +178,7 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
         <p className="text-xs font-semibold uppercase tracking-widest text-[#C9A84C]">Pipeline commercial</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#F0F0F0]">Prospects</h1>
         <p className="mt-2 max-w-3xl text-sm text-[#777]">
-          Explore la liste, trie les opportunités et visualise les adresses sur la carte.
+          Explorez la liste, triez les opportunités et visualisez les adresses sur la carte.
         </p>
       </section>
 
@@ -183,6 +186,7 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
         <form action="/prospects" method="get" className="flex items-center gap-2">
           {periode && <input type="hidden" name="periode" value={periode} />}
           {statut && <input type="hidden" name="statut" value={statut} />}
+          {scoreMinRaw && <input type="hidden" name="scoreMin" value={scoreMinRaw} />}
           <input
             type="search"
             name="q"
