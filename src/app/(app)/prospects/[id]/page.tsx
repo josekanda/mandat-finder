@@ -27,6 +27,7 @@ type ProspectDetail = {
   notes: string | null;
   source: string | null;
   type_bien: string | null;
+  matricule: string | null;
   latitude: number | null;
   longitude: number | null;
 };
@@ -38,6 +39,15 @@ const ERROR_MESSAGES: Record<string, string> = {
   notes_failed: "Impossible d'enregistrer les notes.",
   subscription_inactive: "Votre abonnement n'est plus actif. Mettez à jour votre moyen de paiement pour continuer.",
 };
+
+function googleMapsUrl(p: Pick<ProspectDetail, "latitude" | "longitude" | "adresse" | "municipalite" | "code_postal">) {
+  const query =
+    p.latitude != null && p.longitude != null
+      ? `${p.latitude},${p.longitude}`
+      : [p.adresse, p.municipalite, p.code_postal].filter(Boolean).join(", ");
+  if (!query) return null;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
 
 function scoreBadge(score: number | null) {
   const s = score ?? 0;
@@ -112,7 +122,7 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
     .from("prospects")
     .select(`id, adresse, code_postal, municipalite, region_administrative, mrc, score,
              annee_construction, annees_detention, evaluation_municipale, type_immeuble,
-             nb_logements, is_societe, source, type_bien, latitude, longitude`)
+             nb_logements, is_societe, source, type_bien, matricule, latitude, longitude`)
     .eq("id", id)
     .single();
 
@@ -165,13 +175,27 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
 
       {/* En-tête */}
       <section className="rounded-2xl border border-[#272727] bg-[#141414] p-6 shadow-sm">
-        <p className="text-xs font-semibold uppercase tracking-widest text-[#C9A84C]">Fiche prospect</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#F0F0F0]">
-          {p.adresse ?? "Adresse inconnue"}
-        </h1>
-        <p className="mt-2 text-sm text-[#777]">
-          {p.code_postal ?? "—"} · {p.type_bien ?? "—"} · Source : {p.source ?? "—"}
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#C9A84C]">Fiche prospect</p>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#F0F0F0]">
+              {p.adresse ?? "Adresse inconnue"}
+            </h1>
+            <p className="mt-2 text-sm text-[#777]">
+              {p.code_postal ?? "—"} · {p.type_bien ?? "—"} · Source : {p.source ?? "—"}
+            </p>
+          </div>
+          {googleMapsUrl(p) && (
+            <a
+              href={googleMapsUrl(p)!}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 rounded-lg border border-[#272727] px-3 py-2 text-sm font-medium text-[#777] transition hover:border-[#C9A84C] hover:text-[#C9A84C]"
+            >
+              Ouvrir dans Google Maps ↗
+            </a>
+          )}
+        </div>
       </section>
 
       {/* Carte GPS */}
@@ -216,6 +240,10 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
                 <p className="text-sm text-[#777]">MRC</p>
                 <p className="mt-1 font-semibold text-[#F0F0F0]">{p.mrc ?? "—"}</p>
               </div>
+              <div className="rounded-xl border border-[#272727] bg-[#1C1C1C] p-4">
+                <p className="text-sm text-[#777]">Matricule (rôle d&apos;évaluation)</p>
+                <p className="mt-1 font-mono text-sm font-semibold text-[#F0F0F0]">{p.matricule ?? "—"}</p>
+              </div>
               {p.latitude != null && (
                 <div className="rounded-xl border border-[#272727] bg-[#1C1C1C] p-4 sm:col-span-2">
                   <p className="text-sm text-[#777]">Coordonnées GPS</p>
@@ -232,7 +260,7 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
             <p className="text-xs font-semibold uppercase tracking-widest text-[#C9A84C]">Couche 2 · Foncière</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-[#272727] bg-[#1C1C1C] p-4">
-                <p className="text-sm text-[#777]">Type d'immeuble</p>
+                <p className="text-sm text-[#777]">Type d&apos;immeuble</p>
                 <p className="mt-1 font-semibold text-[#F0F0F0]">{p.type_immeuble ?? "—"}</p>
               </div>
               <div className="rounded-xl border border-[#272727] bg-[#1C1C1C] p-4">
@@ -290,7 +318,14 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
                   {p.is_societe ? "Société (personne morale)" : "Personne physique"}
                 </p>
                 {p.is_societe && (
-                  <p className="mt-1 text-xs text-[#C9A84C]">Vérifiable au REQ</p>
+                  <a
+                    href="https://www.registreentreprises.gouv.qc.ca/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 inline-block text-xs text-[#C9A84C] underline underline-offset-2"
+                  >
+                    Vérifier au Registre des entreprises du Québec (REQ) ↗
+                  </a>
                 )}
               </div>
             </div>
@@ -330,6 +365,18 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
                 action={updateProspectStatus}
               />
             </div>
+            <p className="mt-4 text-xs text-[#555]">
+              Rappel : toute prise de contact doit respecter le code de déontologie de l&apos;
+              <a
+                href="https://www.oaciq.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2 hover:text-[#C9A84C]"
+              >
+                OACIQ ↗
+              </a>
+              .
+            </p>
           </div>
 
           {/* Timeline */}
