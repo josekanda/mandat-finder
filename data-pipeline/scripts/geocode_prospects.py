@@ -19,6 +19,21 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 GEOCODE_CACHE_FILE  = BASE_DIR / "geocode_cache.json"
 GEOCODE_SKIP_FILE   = BASE_DIR / "geocode_skip_ids.json"   # IDs déjà tentés → ne plus refetcher
 
+
+def _use_region_scoped_files(region: str | None) -> None:
+    """Isole cache/skip par région quand plusieurs jobs tournent en parallèle
+    (ex: Laval + Laurentides + Montréal en même temps) : sans ça, chaque process
+    recharge puis réécrit le même fichier JSON en entier, et le dernier à
+    sauvegarder efface silencieusement le progrès des autres (perte de données
+    locales — pas en base, mais ça fait retenter inutilement des adresses déjà
+    traitées par un autre job)."""
+    global GEOCODE_CACHE_FILE, GEOCODE_SKIP_FILE
+    if not region:
+        return
+    suffix = region.lower().replace(" ", "_").replace("é", "e").replace("è", "e")
+    GEOCODE_CACHE_FILE = BASE_DIR / f"geocode_cache_{suffix}.json"
+    GEOCODE_SKIP_FILE = BASE_DIR / f"geocode_skip_ids_{suffix}.json"
+
 from dotenv import load_dotenv
 load_dotenv(BASE_DIR.parents[0] / ".env")
 
@@ -84,7 +99,7 @@ def _in_quebec(lat: float, lon: float) -> bool:
 
 # ─── Géocodage Nominatim (requests = HTTP/1.1 pur, pas de HTTP/2) ─────────────
 
-def geocode_one(adresse: str, ville: str, cache: dict) -> tuple:
+def geocode_one(adresse: str, ville: str, cache: dict, sleep_seconds: float = 1.1) -> tuple:
     import requests
 
     key = f"{adresse}|{ville}"
@@ -131,7 +146,7 @@ def geocode_one(adresse: str, ville: str, cache: dict) -> tuple:
             break  # succès avec cette formulation
 
     cache[key] = list(result)
-    time.sleep(1.1)
+    time.sleep(sleep_seconds)
     return result
 
 # ─── Supabase : client frais à chaque lot (évite saturation HTTP/2) ───────────
@@ -164,6 +179,7 @@ def process_batch(
     session_geocoded: int,
     region: str | None = None,
     cursor_id: int | None = None,
+    sleep_seconds: float = 1.1,
 ) -> tuple[int, int, bool, int | None]:
     """Crée un client Supabase frais, traite un lot. Retourne (traités, géocodés, terminé, nouveau curseur).
 
@@ -220,7 +236,7 @@ def process_batch(
             skipped += 1
             continue
 
-        lat, lon, postal = geocode_one(adresse, ville, cache)
+        lat, lon, postal = geocode_one(adresse, ville, cache, sleep_seconds)
 
         if lat is not None:
             # code_postal : priorité au code Nominatim, sinon garder la valeur existante
@@ -264,7 +280,10 @@ def main():
     parser.add_argument("--dry-run",    action="store_true",    help="Simuler sans écrire dans Supabase")
     parser.add_argument("--reset-skip", action="store_true",    help="Recommencer même les adresses déjà tentées")
     parser.add_argument("--region",     type=str,  default=None, help="Limiter à une region_administrative (ex: Montérégie)")
+    parser.add_argument("--sleep",      type=float, default=1.1, help="Délai (s) entre requêtes Nominatim — à augmenter si plusieurs régions tournent en parallèle, pour garder le total sous 1 req/s (politique Nominatim)")
     args = parser.parse_args()
+
+    _use_region_scoped_files(args.region)
 
     if args.reset_skip and GEOCODE_SKIP_FILE.exists():
         GEOCODE_SKIP_FILE.unlink()
@@ -284,10 +303,10 @@ def main():
         return
 
     skip_ids = _load_skip()
-    eta_h = round(total_sans_coords * 1.1 / 3600, 1)
+    eta_h = round(total_sans_coords * args.sleep / 3600, 1)
     print(f"Prospects sans coordonnées : {total_sans_coords}")
     print(f"IDs déjà tentés (skip)     : {len(skip_ids)}")
-    print(f"Durée estimée totale       : ~{eta_h}h")
+    print(f"Durée estimée totale       : ~{eta_h}h (sleep={args.sleep}s)")
     print(f"Mode                       : {'dry-run' if args.dry_run else 'production'}")
     print(f"\nDémarrage — Ctrl+C pour arrêter proprement\n{'─' * 60}")
 
@@ -305,6 +324,7 @@ def main():
                     args.batch, args.dry_run, cache, skip_ids,
                     session_processed, session_geocoded,
                     region=args.region, cursor_id=cursor_id,
+                    sleep_seconds=args.sleep,
                 )
             except KeyboardInterrupt:
                 raise
