@@ -10,6 +10,8 @@ import ProspectStatusSelect from "@/components/prospect-status-select";
 import ProspectMap from "@/components/prospect-map";
 import GeocodeButton from "@/components/geocode-button";
 import { scoreBreakdown } from "@/lib/score-breakdown";
+import { formatAdresse, formatCodePostal, toSentenceCase } from "@/lib/display-format";
+import { formatStatut } from "@/lib/prospect-suivi";
 
 type ProspectDetail = {
   id: string;
@@ -40,7 +42,7 @@ export async function generateMetadata({ params }: Pick<PageProps, "params">): P
   const { id } = await params;
   const supabase = createServiceClient();
   const { data } = await supabase.from("prospects").select("adresse").eq("id", id).maybeSingle();
-  return { title: data?.adresse ?? "Fiche prospect" };
+  return { title: data?.adresse ? formatAdresse(data.adresse) : "Fiche prospect" };
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -151,7 +153,7 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
     { label: "Analyse du potentiel",  value: `Score actuel : ${p.score ?? "—"}`,   done: (p.score ?? 0) > 0 },
     { label: "Premier contact",       value: p.statut === "découvert" ? "À lancer" : "Engagé",
       done: ["contacté", "rdv", "mandat signé"].includes((p.statut ?? "").toLowerCase()) },
-    { label: "Avancement commercial", value: p.statut ?? "découvert",
+    { label: "Avancement commercial", value: formatStatut(p.statut),
       done: ["rdv", "mandat signé"].includes((p.statut ?? "").toLowerCase()) },
   ];
 
@@ -188,10 +190,10 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-[#C9A84C]">Fiche prospect</p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#F0F0F0]">
-              {p.adresse ?? "Adresse inconnue"}
+              {p.adresse ? formatAdresse(p.adresse) : "Adresse inconnue"}
             </h1>
             <p className="mt-2 text-sm text-[#777]">
-              {p.code_postal ?? "—"} · {p.type_bien ?? "—"} · Source : {p.source ?? "—"}
+              {formatCodePostal(p.code_postal)} · {p.type_bien ?? "—"} · Source : {p.source ?? "—"}
             </p>
           </div>
           {googleMapsUrl(p) && (
@@ -232,7 +234,7 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
                 <p className="text-sm text-[#777]">Code postal</p>
                 <div className="mt-1 flex items-center gap-2 flex-wrap font-semibold text-[#F0F0F0]">
                   {p.latitude != null ? (
-                    <span>{p.code_postal ?? "—"}</span>
+                    <span>{formatCodePostal(p.code_postal)}</span>
                   ) : (
                     <>
                       <span className="text-sm italic text-[#555]">Non géocodé</span>
@@ -270,7 +272,7 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-[#272727] bg-[#1C1C1C] p-4">
                 <p className="text-sm text-[#777]">Type d&apos;immeuble</p>
-                <p className="mt-1 font-semibold text-[#F0F0F0]">{p.type_immeuble ?? "—"}</p>
+                <p className="mt-1 font-semibold text-[#F0F0F0]">{p.type_immeuble ? toSentenceCase(p.type_immeuble) : "—"}</p>
               </div>
               <div className="rounded-xl border border-[#272727] bg-[#1C1C1C] p-4">
                 <p className="text-sm text-[#777]">Nombre de logements</p>
@@ -436,7 +438,7 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
               </div>
               <div className="flex items-start justify-between gap-4">
                 <dt className="text-[#777]">Statut actuel</dt>
-                <dd className="text-right text-[#F0F0F0]">{p.statut ?? "découvert"}</dd>
+                <dd className="text-right text-[#F0F0F0]">{formatStatut(p.statut)}</dd>
               </div>
             </dl>
           </div>

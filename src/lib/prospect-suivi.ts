@@ -25,6 +25,21 @@ export function groupIdsByEngagedStatut(suivi: SuiviRow[]): Record<EngagedStatut
   return result;
 }
 
+// Libellés d'affichage : la casse brute en base ("rdv", "mandat signé") ne doit
+// jamais être montrée telle quelle (P2-8 de l'audit) — et "rdv" est un acronyme
+// (rendez-vous), pas un mot à mettre en casse phrase ("Rdv" serait faux).
+export const STATUT_LABELS: Record<string, string> = {
+  "découvert": "Découvert",
+  "contacté": "Contacté",
+  "rdv": "RDV",
+  "mandat signé": "Mandat signé",
+};
+
+export function formatStatut(statut: string | null | undefined): string {
+  const key = statut ?? "découvert";
+  return STATUT_LABELS[key] ?? key;
+}
+
 export function mergeProspectSuivi<T extends { id: string }>(
   prospects: T[],
   suivi: SuiviRow[]

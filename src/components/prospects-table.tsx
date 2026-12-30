@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { ProspectListItem } from "@/app/(app)/prospects/page";
+import { formatAdresse, formatCodePostal } from "@/lib/display-format";
+import { formatStatut } from "@/lib/prospect-suivi";
 
 type SortKey = "adresse" | "code_postal" | "municipalite" | "score" | "annee_construction" | "statut";
 type SortDirection = "asc" | "desc";
@@ -171,13 +173,13 @@ export default function ProspectsTable({
                         className="font-medium text-neutral-900 hover:underline"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        {prospect.adresse ?? "Adresse inconnue"}
+                        {prospect.adresse ? formatAdresse(prospect.adresse) : "Adresse inconnue"}
                       </Link>
                       {!hasCoords && (
                         <span className="ml-2 text-xs text-neutral-400">sans GPS</span>
                       )}
                     </td>
-                    <td className="px-5 py-4 text-neutral-600">{prospect.code_postal ?? "—"}</td>
+                    <td className="px-5 py-4 text-neutral-600">{formatCodePostal(prospect.code_postal)}</td>
                     <td className="px-5 py-4 text-neutral-600">{prospect.municipalite ?? "—"}</td>
                     <td className="px-5 py-4">
                       <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${scoreBadgeClass(prospect.score)}`}>
@@ -185,7 +187,7 @@ export default function ProspectsTable({
                       </span>
                     </td>
                     <td className="px-5 py-4 text-neutral-600">{prospect.annee_construction ?? "—"}</td>
-                    <td className="px-5 py-4 text-neutral-600">{prospect.statut ?? "découvert"}</td>
+                    <td className="px-5 py-4 text-neutral-600">{formatStatut(prospect.statut)}</td>
                     <td className="px-5 py-4">
                       <div className="flex flex-wrap gap-1">
                         {signalBadges(prospect).map((b) => (

@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { ProspectListItem } from "@/app/(app)/prospects/page";
+import { formatAdresse, formatCodePostal } from "@/lib/display-format";
+import { formatStatut } from "@/lib/prospect-suivi";
 
 function getMarkerColor(score: number | null) {
   if ((score ?? 0) >= 80) return "#059669";
@@ -53,16 +55,16 @@ export default function ProspectsMap({
       const popupHtml = `
         <div style="min-width:220px">
           <div style="font-weight:600;color:#111827;margin-bottom:6px;">
-            ${prospect.adresse ?? "Adresse inconnue"}
+            ${prospect.adresse ? formatAdresse(prospect.adresse) : "Adresse inconnue"}
           </div>
           <div style="font-size:12px;color:#4b5563;margin-bottom:4px;">
-            CP: ${prospect.code_postal ?? "—"}
+            CP: ${formatCodePostal(prospect.code_postal)}
           </div>
           <div style="font-size:12px;color:#4b5563;margin-bottom:4px;">
             Score: ${prospect.score ?? "—"} · Construit en: ${prospect.annee_construction ?? "—"}
           </div>
           <div style="font-size:12px;color:#4b5563;">
-            Pipeline: ${prospect.statut ?? "découvert"}
+            Pipeline: ${formatStatut(prospect.statut)}
           </div>
         </div>
       `;

@@ -7,8 +7,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import DashboardCharts, { type PeriodeBar, type StatutBar } from "@/components/dashboard-charts";
 import { getZoneFilters } from "@/lib/zones";
 import { getCurrentAgenceId } from "@/lib/agence";
-import { mergeProspectSuivi, groupIdsByEngagedStatut } from "@/lib/prospect-suivi";
+import { mergeProspectSuivi, groupIdsByEngagedStatut, formatStatut } from "@/lib/prospect-suivi";
 import { PERIODE_BUCKETS, PERIODE_LABELS, periodeRange } from "@/lib/periode";
+import { formatAdresse, formatCodePostal } from "@/lib/display-format";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
 
@@ -233,17 +234,17 @@ export default async function DashboardPage() {
                     <tr key={p.id} className="border-t border-[#1C1C1C] hover:bg-[#1A1A1A]">
                       <td className="px-5 py-4">
                         <Link href={`/prospects/${p.id}`} className="font-medium text-[#F0F0F0] hover:text-[#C9A84C]">
-                          {p.adresse ?? "Adresse inconnue"}
+                          {p.adresse ? formatAdresse(p.adresse) : "Adresse inconnue"}
                         </Link>
                       </td>
-                      <td className="px-5 py-4 text-[#777]">{p.code_postal ?? "—"}</td>
+                      <td className="px-5 py-4 text-[#777]">{formatCodePostal(p.code_postal)}</td>
                       <td className="px-5 py-4">
                         <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${scoreBadge(p.score)}`}>
                           {p.score ?? "—"}
                         </span>
                       </td>
                       <td className="px-5 py-4 text-[#777]">{p.annee_construction ?? "—"}</td>
-                      <td className="px-5 py-4 text-[#777]">{p.statut ?? "découvert"}</td>
+                      <td className="px-5 py-4 text-[#777]">{formatStatut(p.statut)}</td>
                     </tr>
                   ))
                 )}
