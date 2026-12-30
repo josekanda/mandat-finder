@@ -48,11 +48,13 @@ function exportCsv(prospects: ProspectListItem[]) {
       .join(",")
   );
   const csv = [headers.join(","), ...rows].join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  // BOM UTF-8 : sans lui, Excel (Windows) interprète le fichier en Latin-1 et
+  // affiche les accents comme des caractères brouillés (P2-10 de l'audit).
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "prospects.csv";
+  a.download = `prospects-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
