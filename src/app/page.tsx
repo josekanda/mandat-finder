@@ -10,9 +10,10 @@ import StepRail from "@/components/motion/step-rail";
 const trustItems = ["Courtiers locaux", "Prospection ciblée", "Données MAMH", "Pipeline exploitable"];
 
 const signals = [
-  "Année de construction (pré-1960)",
-  "Durée de détention (15 ans et +)",
-  "Évaluation municipale",
+  "Durée de détention (jusqu'à 25 ans et plus)",
+  "Âge du bâtiment (parmi les plus vieux du secteur)",
+  "2 à 6 logements",
+  "Évaluation municipale (500 000 $ et plus)",
   "Type de propriétaire (société ou particulier)",
 ];
 
@@ -44,7 +45,7 @@ const faqs = [
   },
   {
     q: "Comment le score est-il calculé ?",
-    a: "Il combine des signaux objectifs issus des données publiques : année de construction (pré-1960), durée de détention (plus de 15 ans), évaluation municipale (500 000 $ et plus), type de propriétaire (société) et nombre de logements (2 à 6). Chaque signal présent augmente le score, jusqu'à 100.",
+    a: "Il combine 5 signaux objectifs issus des données publiques, sur 100 points : durée de détention (jusqu'à 40 points, croissant avec le nombre d'années), âge du bâtiment par rapport à son secteur (jusqu'à 20 points), 2 à 6 logements (15 points), évaluation municipale de 500 000 $ et plus (jusqu'à 15 points) et propriétaire de type société (10 points).",
   },
   {
     q: "Qu'est-ce qu'une zone exactement ?",

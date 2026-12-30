@@ -4,12 +4,10 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getCurrentAgenceId, getAgenceBillingInfo } from "@/lib/agence";
 import { isWriteAllowed, isZoneLimitReached } from "@/lib/subscription";
 
-const REGIONS_QC = [
-  "Bas-Saint-Laurent", "Saguenay–Lac-Saint-Jean", "Capitale-Nationale", "Mauricie",
-  "Estrie", "Montréal", "Outaouais", "Abitibi-Témiscamingue", "Côte-Nord",
-  "Nord-du-Québec", "Gaspésie–Îles-de-la-Madeleine", "Chaudière-Appalaches",
-  "Laval", "Lanaudière", "Laurentides", "Montérégie", "Centre-du-Québec",
-];
+// Seules les régions effectivement couvertes par le pipeline de données (MAMH)
+// sont proposées : offrir les 17 régions du Québec créerait des zones qui ne
+// retourneront jamais aucun prospect (P1-8 de l'audit).
+const REGIONS_QC = ["Montréal", "Laval", "Laurentides", "Montérégie"];
 
 const ERROR_MESSAGES: Record<string, string> = {
   zone_limit_reached: "Limite de zones atteinte pour votre palier. Passez au palier Pro pour en ajouter davantage.",
