@@ -8,6 +8,7 @@ import { mergeProspectSuivi } from "@/lib/prospect-suivi";
 import ProspectStatusSelect from "@/components/prospect-status-select";
 import ProspectMap from "@/components/prospect-map";
 import GeocodeButton from "@/components/geocode-button";
+import { scoreBreakdown } from "@/lib/score-breakdown";
 
 type ProspectDetail = {
   id: string;
@@ -289,11 +290,33 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
           <div className="rounded-2xl border border-[#272727] bg-[#141414] p-6 shadow-sm">
             <p className="text-xs font-semibold uppercase tracking-widest text-[#C9A84C]">Couche 3 · Signaux</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-[#272727] bg-[#1C1C1C] p-4">
+              <div className="rounded-xl border border-[#272727] bg-[#1C1C1C] p-4 sm:col-span-2">
                 <p className="text-sm text-[#777]">Score global</p>
                 <p className="mt-1 text-3xl font-bold text-[#C9A84C]">
                   {p.score ?? "—"}<span className="text-base font-normal text-[#555]"> /100</span>
                 </p>
+                {(() => {
+                  const b = scoreBreakdown(p);
+                  const rows: Array<[string, number, number]> = [
+                    ["Durée de détention", b.detention, 40],
+                    ["Âge du bâtiment (vs secteur)", b.age, 20],
+                    ["2 à 6 logements", b.logements, 15],
+                    ["Évaluation municipale", b.evaluation, 15],
+                    ["Propriétaire société", b.societe, 10],
+                  ];
+                  return (
+                    <ul className="mt-3 space-y-1.5 text-xs text-[#777]">
+                      {rows.map(([label, pts, max]) => (
+                        <li key={label} className="flex items-center justify-between gap-3">
+                          <span>{label}</span>
+                          <span className={pts > 0 ? "font-medium text-[#F0F0F0]" : ""}>
+                            {pts} / {max}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  );
+                })()}
               </div>
               <div className="rounded-xl border border-[#272727] bg-[#1C1C1C] p-4">
                 <p className="text-sm text-[#777]">Durée de détention</p>
