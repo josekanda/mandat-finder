@@ -49,7 +49,7 @@ export default function ResubscribeForm({ currentPlan }: { currentPlan: "starter
         </div>
       </div>
 
-      <p className="text-xs text-[#555]">
+      <p className="text-xs text-[#777]">
         Facturation immédiate, sans nouvel essai gratuit.
       </p>
 

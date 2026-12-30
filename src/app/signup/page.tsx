@@ -46,7 +46,7 @@ export default function SignupPage() {
             </div>
 
             <div className="mt-6 border-t border-[#272727] pt-5">
-              <p className="text-xs text-[#555]">
+              <p className="text-xs text-[#777]">
                 Déjà un compte ?{" "}
                 <Link href="/login" className="text-[#C9A84C] underline underline-offset-2">
                   Se connecter

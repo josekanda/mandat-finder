@@ -185,7 +185,7 @@ export default function HomePage() {
                         { label: "Détention", value: "16 ans" },
                       ].map(({ label, value }) => (
                         <div key={label} className="rounded-xl border border-[#272727] bg-[#141414] p-4">
-                          <p className="text-xs text-[#555]">{label}</p>
+                          <p className="text-xs text-[#777]">{label}</p>
                           <p className="mt-2 text-lg font-semibold text-[#F0F0F0]">{value}</p>
                         </div>
                       ))}
@@ -314,7 +314,7 @@ export default function HomePage() {
                     className="w-full h-auto"
                   />
                 </div>
-                <p className="mt-3 text-xs text-[#555]">
+                <p className="mt-3 text-xs text-[#777]">
                   Tableau de bord avec indicateurs clés, meilleurs prospects et carte interactive.
                 </p>
               </div>
@@ -456,7 +456,7 @@ export default function HomePage() {
 
       {/* Footer */}
       <footer className="border-t border-[#272727]">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 text-sm text-[#555] sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 text-sm text-[#777] sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p>© {new Date().getFullYear()} Immosignaux. Tous droits réservés.</p>
           <div className="flex flex-wrap gap-4">
             <Link href="/mentions-legales" className="hover:text-[#C9A84C] transition-colors">

@@ -216,7 +216,7 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
           </>
         )}
 
-        <span className="text-sm text-[#555]">
+        <span className="text-sm text-[#777]">
           {total.toLocaleString("fr-CA")} résultat{total > 1 ? "s" : ""}
         </span>
       </section>

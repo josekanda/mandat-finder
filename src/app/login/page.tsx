@@ -88,7 +88,7 @@ export default function LoginPage() {
             </div>
 
             <div className="mt-6 border-t border-[#272727] pt-5">
-              <p className="text-xs text-[#555]">
+              <p className="text-xs text-[#777]">
                 Pas encore de compte ?{" "}
                 <Link href="/signup" className="text-[#C9A84C] underline underline-offset-2">
                   Démarrez votre essai gratuit de 10 jours

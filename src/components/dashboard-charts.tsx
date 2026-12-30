@@ -40,7 +40,7 @@ export default function DashboardCharts({ periodeData, statutData }: Props) {
       <div className="rounded-2xl border border-[#272727] bg-[#141414] p-5 shadow-sm">
         <h2 className="text-base font-semibold text-[#F0F0F0]">Année de construction</h2>
         <p className="mt-1 text-sm text-[#777]">
-          Propriétés par période · <span className="text-[#555]">cliquer pour filtrer</span>
+          Propriétés par période · <span className="text-[#777]">cliquer pour filtrer</span>
         </p>
         <div className="mt-4 h-48">
           <ResponsiveContainer width="100%" height="100%">
@@ -73,7 +73,7 @@ export default function DashboardCharts({ periodeData, statutData }: Props) {
       <div className="rounded-2xl border border-[#272727] bg-[#141414] p-5 shadow-sm">
         <h2 className="text-base font-semibold text-[#F0F0F0]">État du pipeline</h2>
         <p className="mt-1 text-sm text-[#777]">
-          Propriétés par étape · <span className="text-[#555]">cliquer pour filtrer</span>
+          Propriétés par étape · <span className="text-[#777]">cliquer pour filtrer</span>
         </p>
         <div className="mt-4 h-48">
           <ResponsiveContainer width="100%" height="100%">

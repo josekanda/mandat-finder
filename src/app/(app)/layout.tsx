@@ -76,7 +76,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
           {/* Profil + logout */}
           <div className="border-t border-[#272727] px-4 py-4">
-            <p className="text-[11px] text-[#555]">Connecté</p>
+            <p className="text-[11px] text-[#777]">Connecté</p>
             <p className="mt-0.5 truncate text-xs font-medium text-[#AAA]">{user.email}</p>
             <form action={logout} className="mt-3">
               <button

@@ -260,7 +260,7 @@ export default async function ZonesPage({ searchParams }: PageProps) {
                             <input type="hidden" name="id" value={zone.id} />
                             <ConfirmSubmitButton
                               confirmMessage={`Supprimer cette zone (${zone.code_postal ?? zone.ville ?? zone.region_administrative}) ? Cette action est irréversible.`}
-                              className="text-xs text-[#555] hover:text-red-500 transition"
+                              className="text-xs text-[#777] hover:text-red-500 transition"
                             >
                               Supprimer
                             </ConfirmSubmitButton>
@@ -299,7 +299,7 @@ export default async function ZonesPage({ searchParams }: PageProps) {
 
               <div>
                 <label className="mb-1 block text-sm font-medium text-[#999]">
-                  Préfixe postal FSA (3 car.) <span className="font-normal text-[#555]">(optionnel)</span>
+                  Préfixe postal FSA (3 car.) <span className="font-normal text-[#777]">(optionnel)</span>
                 </label>
                 <input
                   type="text"
@@ -312,7 +312,7 @@ export default async function ZonesPage({ searchParams }: PageProps) {
 
               <div>
                 <label className="mb-1 block text-sm font-medium text-[#999]">
-                  Ville / Arrondissement <span className="font-normal text-[#555]">(optionnel)</span>
+                  Ville / Arrondissement <span className="font-normal text-[#777]">(optionnel)</span>
                 </label>
                 <input
                   type="text"

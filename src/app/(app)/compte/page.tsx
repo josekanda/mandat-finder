@@ -93,7 +93,7 @@ export default async function ComptePage() {
             </form>
           )}
         </div>
-        <p className="mt-3 text-xs text-[#555]">
+        <p className="mt-3 text-xs text-[#777]">
           Changer de palier, mettre à jour un moyen de paiement, télécharger une facture ou annuler
           l&apos;abonnement se fait depuis le portail de facturation Stripe.
         </p>

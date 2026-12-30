@@ -85,8 +85,8 @@ export default function SignupForm() {
         </div>
       </div>
 
-      <p className="text-xs text-[#555]">
-        Essai gratuit de 10 jours. Carte de crédit requise, aucun débit avant la fin de l'essai.
+      <p className="text-xs text-[#777]">
+        Essai gratuit de 10 jours. Carte de crédit requise, aucun débit avant la fin de l&apos;essai.
       </p>
 
       <button

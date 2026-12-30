@@ -135,7 +135,7 @@ export default function ProspectsTable({
                     className="inline-flex items-center gap-2 text-left hover:text-[#F0F0F0]"
                   >
                     <span>{header.label}</span>
-                    <span className="text-xs text-[#555]">
+                    <span className="text-xs text-[#777]">
                       {sortKey === header.key ? (sortDirection === "asc" ? "↑" : "↓") : "↕"}
                     </span>
                   </button>
@@ -177,7 +177,7 @@ export default function ProspectsTable({
                         {prospect.adresse ? formatAdresse(prospect.adresse) : "Adresse inconnue"}
                       </Link>
                       {!hasCoords && (
-                        <span className="ml-2 text-xs text-[#555]">sans GPS</span>
+                        <span className="ml-2 text-xs text-[#777]">sans GPS</span>
                       )}
                     </td>
                     <td className="px-5 py-4 text-[#777]">{formatCodePostal(prospect.code_postal)}</td>

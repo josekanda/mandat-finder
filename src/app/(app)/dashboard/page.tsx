@@ -205,7 +205,7 @@ export default async function DashboardPage() {
             <p className={`mt-3 text-3xl font-bold ${kpi.gold ? "text-[#C9A84C]" : "text-[#F0F0F0]"}`}>
               {kpi.value}
             </p>
-            <p className="mt-2 text-xs text-[#555]">{kpi.sub}</p>
+            <p className="mt-2 text-xs text-[#777]">{kpi.sub}</p>
           </div>
         ))}
       </section>
@@ -231,14 +231,14 @@ export default async function DashboardPage() {
               <thead className="bg-[#0C0C0C] text-left">
                 <tr>
                   {["Adresse", "Code postal", "Score", "Construit en", "Pipeline"].map((h) => (
-                    <th key={h} className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#555]">{h}</th>
+                    <th key={h} className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#777]">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {topProspects.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-10 text-center text-[#555]">
+                    <td colSpan={5} className="px-5 py-10 text-center text-[#777]">
                       Aucun prospect disponible.
                     </td>
                   </tr>

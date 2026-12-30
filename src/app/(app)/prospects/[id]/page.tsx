@@ -237,7 +237,7 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
                     <span>{formatCodePostal(p.code_postal)}</span>
                   ) : (
                     <>
-                      <span className="text-sm italic text-[#555]">Non géocodé</span>
+                      <span className="text-sm italic text-[#777]">Non géocodé</span>
                       <GeocodeButton prospectId={p.id} />
                     </>
                   )}
@@ -398,7 +398,7 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
                 action={updateProspectStatus}
               />
             </div>
-            <p className="mt-4 text-xs text-[#555]">
+            <p className="mt-4 text-xs text-[#777]">
               Rappel : toute prise de contact doit respecter le code de déontologie de l&apos;
               <a
                 href="https://www.oaciq.com/"
