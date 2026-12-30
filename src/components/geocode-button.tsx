@@ -43,7 +43,7 @@ export default function GeocodeButton({ prospectId }: Props) {
     <button
       onClick={handleGeocode}
       disabled={status === "loading"}
-      className="rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 transition"
+      className="rounded-lg border border-[#272727] px-3 py-1.5 text-sm font-medium text-[#999] transition hover:border-[#C9A84C] hover:text-[#C9A84C] disabled:opacity-50"
     >
       {status === "loading" ? "Géocodage…" : "📍 Obtenir le code postal"}
     </button>
