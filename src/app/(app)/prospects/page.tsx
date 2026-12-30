@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import * as Sentry from "@sentry/nextjs";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import ProspectsSync from "@/components/prospects-sync";
 import { getZoneFilters } from "@/lib/zones";
 import { getCurrentAgenceId } from "@/lib/agence";
-import { mergeProspectSuivi } from "@/lib/prospect-suivi";
+import { mergeProspectSuivi, engagedProspectIds } from "@/lib/prospect-suivi";
+import { isPeriodeKey, periodeRange, PERIODE_LABELS } from "@/lib/periode";
 
 export type ProspectListItem = {
   id: string;
@@ -15,13 +17,6 @@ export type ProspectListItem = {
   statut: string | null;
   latitude: number | null;
   longitude: number | null;
-};
-
-const PERIODE_LABELS: Record<string, string> = {
-  "pre1960":   "Pré-1960",
-  "1960-1979": "1960–1979",
-  "1980-1999": "1980–1999",
-  "2000+":     "2000+",
 };
 
 type PageProps = {
@@ -36,13 +31,21 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
   const zoneFilters = await getZoneFilters(agenceId);
 
   // Le statut vient du suivi par agence, plus d'une colonne directe sur prospects.
-  // Si on filtrait par statut après avoir chargé "prospects" sans bornes fiables,
-  // on risquerait de rater des correspondances au-delà du plafond par défaut
-  // (~1000 lignes) de Supabase. On résout donc d'abord les prospect_id
-  // correspondants dans agence_prospect_suivi — un ensemble petit et borné —
-  // puis on filtre "prospects" avec .in("id", ...).
+  // "découvert" n'est jamais écrit en base pour un prospect jamais touché (voir
+  // prospect-suivi.ts) : on exclut donc les prospects déjà engagés plutôt que de
+  // chercher une ligne explicite statut='découvert', qui n'existe presque jamais.
   let statutProspectIds: string[] | null = null;
-  if (statut) {
+  let excludeEngagedIds: string[] | null = null;
+
+  if (statut === "découvert") {
+    const { data: tracked, error: trackedError } = await supabase
+      .from("agence_prospect_suivi")
+      .select("prospect_id, statut")
+      .eq("agence_id", agenceId);
+
+    if (trackedError) console.error("Erreur lors du chargement du suivi des prospects:", trackedError);
+    excludeEngagedIds = engagedProspectIds(tracked ?? []);
+  } else if (statut) {
     const { data: matches, error: matchesError } = await supabase
       .from("agence_prospect_suivi")
       .select("prospect_id")
@@ -56,33 +59,45 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
   let query = supabase
     .from("prospects")
     .select("id, adresse, code_postal, score, annee_construction, latitude, longitude")
-    .order("score", { ascending: false });
+    .order("score", { ascending: false })
+    .limit(500);
 
-  if (statut) {
+  if (statut === "découvert") {
+    if (excludeEngagedIds && excludeEngagedIds.length > 0) {
+      query = query.not("id", "in", `(${excludeEngagedIds.join(",")})`);
+    }
+  } else if (statut) {
     query = query.in("id", statutProspectIds ?? []);
-  } else {
-    query = query.limit(500);
   }
 
   if (zoneFilters) query = query.or(zoneFilters.orFilter);
 
-  if (periode === "pre1960")   query = query.lte("annee_construction", 1960);
-  if (periode === "1960-1979") query = query.gte("annee_construction", 1961).lte("annee_construction", 1979);
-  if (periode === "1980-1999") query = query.gte("annee_construction", 1980).lte("annee_construction", 1999);
-  if (periode === "2000+")     query = query.gte("annee_construction", 2000);
+  const periodeInvalid = Boolean(periode) && !isPeriodeKey(periode ?? "");
+  if (periode && isPeriodeKey(periode)) {
+    const range = periodeRange(periode);
+    if (range.gte != null) query = query.gte("annee_construction", range.gte);
+    if (range.lte != null) query = query.lte("annee_construction", range.lte);
+  }
 
   // .in("id", []) sur un tableau vide est rejeté par PostgREST — on court-circuite
   // avant d'exécuter la requête quand aucun prospect n'a ce statut pour l'agence.
-  const { data, error } = statut && (statutProspectIds ?? []).length === 0
+  const { data, error } = statut && statut !== "découvert" && (statutProspectIds ?? []).length === 0
     ? { data: [], error: null }
     : await query;
 
   if (error) {
+    Sentry.captureException(error);
     return (
       <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6">
         <h1 className="text-xl font-semibold text-red-400">Prospects</h1>
-        <p className="mt-2 text-sm text-red-400/80">Impossible de charger la liste des prospects.</p>
+        <p className="mt-2 text-sm text-red-400/80">Erreur de chargement, réessayer.</p>
         <p className="mt-1 text-xs text-red-400/60">{error.message}</p>
+        <Link
+          href="/prospects"
+          className="mt-4 inline-block rounded-lg border border-red-500/40 px-3 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/10"
+        >
+          Réessayer
+        </Link>
       </div>
     );
   }
@@ -97,17 +112,18 @@ export default async function ProspectsPage({ searchParams }: PageProps) {
     : { data: [], error: null };
 
   // Fail-open : on affiche les prospects avec le statut par défaut, mais l'erreur
-  // reste visible dans les logs serveur.
-  if (suiviError) console.error("Erreur lors du chargement du suivi des prospects:", suiviError);
+  // reste visible dans les logs serveur et dans Sentry.
+  if (suiviError) {
+    console.error("Erreur lors du chargement du suivi des prospects:", suiviError);
+    Sentry.captureException(suiviError);
+  }
 
-  let prospects = mergeProspectSuivi((data ?? []) as Omit<ProspectListItem, "statut" | "notes">[], suiviData ?? []);
+  const prospects = mergeProspectSuivi((data ?? []) as Omit<ProspectListItem, "statut" | "notes">[], suiviData ?? []);
 
-  // Le set correspondant au statut vient déjà d'agence_prospect_suivi (borné),
-  // donc .in("id", ...) a déjà fait le filtrage — on ne fait que plafonner.
-  if (statut) prospects = prospects.slice(0, 500);
-
-  const activeFilter = periode
-    ? `Période : ${PERIODE_LABELS[periode] ?? periode}`
+  const activeFilter = periodeInvalid
+    ? `Filtre de période inconnu : ${periode}`
+    : periode
+    ? `Période : ${PERIODE_LABELS[periode as keyof typeof PERIODE_LABELS]}`
     : statut
     ? `Statut : ${statut}`
     : null;

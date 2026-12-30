@@ -10,6 +10,7 @@ import {
   Cell,
 } from "recharts";
 import { useRouter } from "next/navigation";
+import { PERIODE_BUCKETS, PERIODE_LABELS } from "@/lib/periode";
 
 type Props = {
   prospects: Array<{
@@ -18,13 +19,6 @@ type Props = {
     score: number | null;
   }>;
 };
-
-const DECADE_BUCKETS = [
-  { label: "Pré-1960",  color: "#ef4444", test: (y: number) => y <= 1960,            param: "pre1960"   },
-  { label: "1960–1979", color: "#f97316", test: (y: number) => y >= 1961 && y <= 1979, param: "1960-1979" },
-  { label: "1980–1999", color: "#eab308", test: (y: number) => y >= 1980 && y <= 1999, param: "1980-1999" },
-  { label: "2000+",     color: "#10b981", test: (y: number) => y >= 2000,              param: "2000+"     },
-];
 
 const STATUT_ORDER = ["découvert", "contacté", "rdv", "mandat signé"];
 const STATUT_LABELS: Record<string, string> = {
@@ -47,10 +41,10 @@ function CustomTooltip({ active, payload, label }: { active?: boolean; payload?:
 export default function DashboardCharts({ prospects }: Props) {
   const router = useRouter();
 
-  const decadeData = DECADE_BUCKETS.map(({ label, color, test, param }) => ({
-    label,
+  const decadeData = PERIODE_BUCKETS.map(({ key, color, test }) => ({
+    label: PERIODE_LABELS[key],
     color,
-    param,
+    param: key,
     count: prospects.filter((p) => p.annee_construction != null && test(p.annee_construction)).length,
   })).filter((d) => d.count > 0);
 
@@ -82,7 +76,7 @@ export default function DashboardCharts({ prospects }: Props) {
                 radius={[4, 4, 0, 0]}
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 onClick={(data: any) =>
-                  router.push(`/prospects?periode=${data.param}`)
+                  router.push(`/prospects?periode=${encodeURIComponent(data.param)}`)
                 }
               >
                 {decadeData.map((entry) => (

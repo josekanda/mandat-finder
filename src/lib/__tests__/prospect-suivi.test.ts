@@ -1,6 +1,6 @@
 // src/lib/__tests__/prospect-suivi.test.ts
 import { describe, it, expect } from "vitest";
-import { mergeProspectSuivi } from "../prospect-suivi";
+import { mergeProspectSuivi, engagedProspectIds } from "../prospect-suivi";
 
 describe("mergeProspectSuivi", () => {
   it("applique le statut découvert et notes null quand aucune ligne de suivi n'existe", () => {
@@ -26,5 +26,24 @@ describe("mergeProspectSuivi", () => {
     const result = mergeProspectSuivi(prospects, suivi);
     expect(result[0].statut).toBe("rdv");
     expect(result[1].statut).toBe("découvert");
+  });
+});
+
+describe("engagedProspectIds", () => {
+  it("retourne uniquement les prospects avec un statut engagé (pas 'découvert')", () => {
+    const suivi = [
+      { prospect_id: "p1", statut: "contacté" },
+      { prospect_id: "p2", statut: "rdv" },
+      { prospect_id: "p3", statut: "mandat signé" },
+      { prospect_id: "p4", statut: "découvert" },
+    ];
+    expect(engagedProspectIds(suivi)).toEqual(["p1", "p2", "p3"]);
+  });
+
+  it("retourne un tableau vide quand aucune ligne de suivi n'existe (P0-3 : regression)", () => {
+    // Reproduit le bug : un prospect jamais touché n'a aucune ligne en base, donc
+    // filtrer sur statut = 'découvert' via .eq() ne trouvait jamais rien. La bonne
+    // approche est d'exclure les ids retournés ici, pas de chercher une ligne explicite.
+    expect(engagedProspectIds([])).toEqual([]);
   });
 });
