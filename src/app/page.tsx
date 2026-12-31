@@ -465,6 +465,9 @@ export default function HomePage() {
             <Link href="/legal/loi25" className="hover:text-[#C9A84C] transition-colors">
               Confidentialité (Loi 25)
             </Link>
+            <Link href="/legal/conditions" className="hover:text-[#C9A84C] transition-colors">
+              Conditions d&apos;utilisation
+            </Link>
           </div>
         </div>
       </footer>

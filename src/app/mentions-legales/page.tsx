@@ -18,7 +18,7 @@ export default function MentionsLegalesPage() {
             <span className="text-base font-semibold text-[#F0F0F0]">Immosignaux</span>
           </Link>
           <Link href="/" className="text-xs text-[#999] underline-offset-2 hover:text-[#C9A84C] hover:underline">
-            Retour à l'accueil
+            Retour à l&apos;accueil
           </Link>
         </div>
       </header>
@@ -27,14 +27,14 @@ export default function MentionsLegalesPage() {
         <h1 className="text-3xl font-semibold tracking-tight text-[#F0F0F0]">
           Mentions légales
         </h1>
-        <p className="mt-2 text-sm text-[#666]">Dernière mise à jour : mai 2026</p>
+        <p className="mt-2 text-sm text-[#666]">Dernière mise à jour : décembre 2026</p>
 
         <div className="mt-10 space-y-8 text-sm leading-7 text-[#AAA]">
           <section>
             <h2 className="text-base font-semibold text-[#F0F0F0]">Éditeur du site</h2>
             <p className="mt-2">
               Immosignaux est exploité par <strong className="text-[#F0F0F0]">9528-0459 Québec inc.</strong>, et édité
-              à titre professionnel à l'intention des courtiers et agences de courtage membres de l'OACIQ.
+              à titre professionnel à l&apos;intention des courtiers et agences de courtage membres de l&apos;OACIQ.
               Pour toute question, contactez-nous à :{" "}
               <a href="mailto:contact@ghaflow.com" className="underline hover:text-[#C9A84C]">
                 contact@ghaflow.com
@@ -50,15 +50,15 @@ export default function MentionsLegalesPage() {
             </p>
             <p className="mt-1">
               La base de données est hébergée par <strong className="text-[#F0F0F0]">Supabase</strong> sur infrastructure
-              AWS (région Canada ou États-Unis selon disponibilité).
+              AWS, dans la région us-east-1 (Virginie, États-Unis).
             </p>
           </section>
 
           <section>
             <h2 className="text-base font-semibold text-[#F0F0F0]">Propriété intellectuelle</h2>
             <p className="mt-2">
-              L'ensemble du contenu de ce site (textes, interfaces, code) est la propriété exclusive
-              de l'éditeur. Toute reproduction, même partielle, est interdite sans autorisation écrite
+              L&apos;ensemble du contenu de ce site (textes, interfaces, code) est la propriété exclusive
+              de l&apos;éditeur. Toute reproduction, même partielle, est interdite sans autorisation écrite
               préalable.
             </p>
           </section>
@@ -75,19 +75,30 @@ export default function MentionsLegalesPage() {
           </section>
 
           <section>
+            <h2 className="text-base font-semibold text-[#F0F0F0]">Conditions d&apos;utilisation</h2>
+            <p className="mt-2">
+              L&apos;abonnement, la facturation et la résiliation du service sont décrits dans nos{" "}
+              <a href="/legal/conditions" className="underline hover:text-[#C9A84C]">
+                conditions d&apos;utilisation
+              </a>
+              .
+            </p>
+          </section>
+
+          <section>
             <h2 className="text-base font-semibold text-[#F0F0F0]">Témoins (cookies)</h2>
             <p className="mt-2">
-              Ce site utilise uniquement des témoins techniques nécessaires à l'authentification.
-              Aucun témoin publicitaire ou de traçage tiers n'est déposé.
+              Ce site utilise uniquement des témoins techniques nécessaires à l&apos;authentification.
+              Aucun témoin publicitaire ou de traçage tiers n&apos;est déposé.
             </p>
           </section>
 
           <section>
             <h2 className="text-base font-semibold text-[#F0F0F0]">Sources des données immobilières</h2>
             <p className="mt-2">
-              Les données affichées proviennent de registres publics (rôle d'évaluation foncière
+              Les données affichées proviennent de registres publics (rôle d&apos;évaluation foncière
               municipale — MAMH, Registre des entreprises du Québec — REQ) et sont fournies à titre
-              indicatif pour les courtiers membres de l'OACIQ. L'éditeur ne garantit pas leur
+              indicatif pour les courtiers membres de l&apos;OACIQ. L&apos;éditeur ne garantit pas leur
               exhaustivité ni leur exactitude absolue.
             </p>
           </section>
@@ -95,8 +106,8 @@ export default function MentionsLegalesPage() {
           <section>
             <h2 className="text-base font-semibold text-[#F0F0F0]">Limitation de responsabilité</h2>
             <p className="mt-2">
-              L'utilisation des informations présentées relève de la responsabilité exclusive du
-              courtier. Immosignaux est un outil d'aide à la décision, non un service de conseil
+              L&apos;utilisation des informations présentées relève de la responsabilité exclusive du
+              courtier. Immosignaux est un outil d&apos;aide à la décision, non un service de conseil
               juridique ou financier.
             </p>
           </section>

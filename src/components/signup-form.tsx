@@ -5,7 +5,7 @@ import { useState } from "react";
 import { signup } from "@/app/signup/actions";
 
 const ERROR_MESSAGES: Record<string, string> = {
-  invalid_form: "Merci de remplir tous les champs et de choisir un palier.",
+  invalid_form: "Merci de remplir tous les champs, de choisir un palier et d'accepter les conditions.",
   signup_failed: "Impossible de créer le compte. Vérifiez votre courriel.",
   agence_creation_failed: "Erreur lors de la création de l'agence de courtage. Réessayez.",
   user_creation_failed: "Erreur lors de la création du profil. Réessayez.",
@@ -25,7 +25,7 @@ export default function SignupForm() {
       className="space-y-4"
     >
       <label className="block">
-        <span className="mb-2 block text-sm font-medium text-[#CCC]">Nom de l'agence de courtage</span>
+        <span className="mb-2 block text-sm font-medium text-[#CCC]">Nom de l&apos;agence de courtage</span>
         <input
           type="text"
           name="nom_agence"
@@ -59,7 +59,7 @@ export default function SignupForm() {
       </label>
 
       <div>
-        <span className="mb-2 block text-sm font-medium text-[#CCC]">Palier d'abonnement</span>
+        <span className="mb-2 block text-sm font-medium text-[#CCC]">Palier d&apos;abonnement</span>
         <div className="grid grid-cols-2 gap-3">
           {(["starter", "pro"] as const).map((p) => (
             <label
@@ -88,6 +88,21 @@ export default function SignupForm() {
       <p className="text-xs text-[#777]">
         Essai gratuit de 10 jours. Carte de crédit requise, aucun débit avant la fin de l&apos;essai.
       </p>
+
+      <label className="flex items-start gap-2 text-xs text-[#999]">
+        <input type="checkbox" name="cgu_accepted" required className="mt-0.5" />
+        <span>
+          J&apos;ai lu et j&apos;accepte les{" "}
+          <a href="/legal/conditions" target="_blank" rel="noopener noreferrer" className="underline hover:text-[#C9A84C]">
+            conditions d&apos;utilisation
+          </a>{" "}
+          et la{" "}
+          <a href="/legal/loi25" target="_blank" rel="noopener noreferrer" className="underline hover:text-[#C9A84C]">
+            politique de confidentialité
+          </a>
+          .
+        </span>
+      </label>
 
       <button
         type="submit"

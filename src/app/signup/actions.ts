@@ -4,14 +4,16 @@ import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getPlanConfig, isValidPlan } from "@/lib/plans";
 import { getStripe, buildCheckoutSessionParams } from "@/lib/stripe";
+import { CGU_VERSION } from "@/lib/legal";
 
 export async function signup(formData: FormData) {
   const nomAgence = String(formData.get("nom_agence") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const planInput = String(formData.get("plan") ?? "");
+  const cguAccepted = formData.get("cgu_accepted") === "on";
 
-  if (!nomAgence || !email || !password || !isValidPlan(planInput)) {
+  if (!nomAgence || !email || !password || !isValidPlan(planInput) || !cguAccepted) {
     redirect("/signup?error=invalid_form");
   }
 
@@ -49,6 +51,8 @@ export async function signup(formData: FormData) {
         plan: planInput,
         trial_ends_at: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
         zone_limit: planConfig.zoneLimit,
+        cgu_accepted_at: new Date().toISOString(),
+        cgu_version: CGU_VERSION,
       })
       .select("id")
       .single();
