@@ -9,9 +9,13 @@ import { mergeProspectSuivi } from "@/lib/prospect-suivi";
 import ProspectStatusSelect from "@/components/prospect-status-select";
 import ProspectMap from "@/components/prospect-map";
 import GeocodeButton from "@/components/geocode-button";
+import CopyButton from "@/components/copy-button";
+import ProspectSocieteForm, { type ProprietaireSociete } from "@/components/prospect-societe-form";
 import { scoreBreakdown } from "@/lib/score-breakdown";
 import { formatAdresse, formatCodePostal, toSentenceCase } from "@/lib/display-format";
 import { formatStatut } from "@/lib/prospect-suivi";
+import { ROLE_EVALUATION_URLS } from "@/lib/role-evaluation-urls";
+import { SOURCES_PROPRIETAIRE, type SourceProprietaire, isValidNeq, sanitizeNeq, sanitizeText } from "@/lib/proprietaire-societe";
 
 type ProspectDetail = {
   id: string;
@@ -49,6 +53,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   update_failed: "Impossible de mettre à jour le statut.",
   notes_failed: "Impossible d'enregistrer les notes.",
   subscription_inactive: "Votre abonnement n'est plus actif. Mettez à jour votre moyen de paiement pour continuer.",
+  ne_pas_contacter: "Ce prospect est marqué « Ne pas contacter ». Impossible de passer à Contacté ou RDV.",
+  proprietaire_failed: "Impossible d'enregistrer les informations de la société.",
 };
 
 function googleMapsUrl(p: Pick<ProspectDetail, "latitude" | "longitude" | "adresse" | "municipalite" | "code_postal">) {
@@ -81,6 +87,23 @@ async function updateProspectStatus(formData: FormData) {
   const billing = await getAgenceBillingInfo(agenceId);
   if (!billing || !isWriteAllowed(billing.subscriptionStatus)) {
     redirect(`/prospects/${prospectId}?error=subscription_inactive`);
+  }
+
+  if (["contacté", "rdv"].includes(nextStatus)) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) {
+      const { data: proprietaire } = await supabase
+        .from("prospect_proprietaires")
+        .select("ne_pas_contacter")
+        .eq("prospect_id", prospectId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (proprietaire?.ne_pas_contacter) {
+        redirect(`/prospects/${prospectId}?error=ne_pas_contacter`);
+      }
+    }
   }
 
   const { error } = await supabase
@@ -120,12 +143,81 @@ async function updateProspectNotes(formData: FormData) {
   revalidatePath(`/prospects/${prospectId}`);
 }
 
+async function upsertProprietaireSociete(formData: FormData) {
+  "use server";
+  const prospectId = String(formData.get("prospectId") ?? "");
+  if (!prospectId) return;
+
+  const supabase = await createClient();
+  const agenceId = await getCurrentAgenceId(supabase);
+  if (!agenceId) return;
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return;
+
+  const billing = await getAgenceBillingInfo(agenceId);
+  if (!billing || !isWriteAllowed(billing.subscriptionStatus)) {
+    redirect(`/prospects/${prospectId}?error=subscription_inactive`);
+  }
+
+  const nomSociete = sanitizeText(String(formData.get("nomSociete") ?? ""), 200);
+  const adressePostale = sanitizeText(String(formData.get("adressePostale") ?? ""), 500) || null;
+  const neqRaw = String(formData.get("neq") ?? "");
+  const neq = neqRaw.trim() ? sanitizeNeq(neqRaw) : null;
+  const source = String(formData.get("source") ?? "");
+  const dateConsultation = String(formData.get("dateConsultation") ?? "");
+  const nePasContacter = formData.get("nePasContacter") === "on";
+
+  if (!nomSociete) redirect(`/prospects/${prospectId}?error=proprietaire_failed`);
+  if (!SOURCES_PROPRIETAIRE.includes(source as SourceProprietaire)) redirect(`/prospects/${prospectId}?error=proprietaire_failed`);
+  if (!dateConsultation) redirect(`/prospects/${prospectId}?error=proprietaire_failed`);
+  if (neq && !isValidNeq(neq)) redirect(`/prospects/${prospectId}?error=proprietaire_failed`);
+
+  const { error } = await supabase.from("prospect_proprietaires").upsert(
+    {
+      prospect_id: prospectId,
+      user_id: user.id,
+      nom_societe: nomSociete,
+      adresse_postale: adressePostale,
+      neq,
+      source,
+      date_consultation: dateConsultation,
+      ne_pas_contacter: nePasContacter,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "prospect_id,user_id" }
+  );
+  if (error) redirect(`/prospects/${prospectId}?error=proprietaire_failed`);
+  revalidatePath(`/prospects/${prospectId}`);
+}
+
+async function deleteProprietaireSociete(formData: FormData) {
+  "use server";
+  const prospectId = String(formData.get("prospectId") ?? "");
+  if (!prospectId) return;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return;
+
+  await supabase.from("prospect_proprietaires").delete().eq("prospect_id", prospectId).eq("user_id", user.id);
+  revalidatePath(`/prospects/${prospectId}`);
+}
+
 export default async function ProspectDetailPage({ params, searchParams }: PageProps) {
   const { id } = await params;
   const { error: errorCode } = await searchParams;
   const supabaseUser = await createClient();
   const agenceId = await getCurrentAgenceId(supabaseUser);
   if (!agenceId) redirect("/login");
+
+  const {
+    data: { user },
+  } = await supabaseUser.auth.getUser();
 
   const supabase = createServiceClient();
 
@@ -147,6 +239,19 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
     .maybeSingle();
 
   const [p] = mergeProspectSuivi([data as Omit<ProspectDetail, "statut" | "notes">], suiviRow ? [suiviRow] : []);
+
+  let proprietaire: ProprietaireSociete | null = null;
+  if (p.is_societe && user) {
+    const { data: proprietaireRow } = await supabase
+      .from("prospect_proprietaires")
+      .select("nom_societe, adresse_postale, neq, source, date_consultation, ne_pas_contacter")
+      .eq("prospect_id", id)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    proprietaire = proprietaireRow as ProprietaireSociete | null;
+  }
+
+  const roleUrl = p.municipalite ? ROLE_EVALUATION_URLS[p.municipalite] : undefined;
 
   const timeline = [
     { label: "Prospect détecté",      value: "Ligne créée dans la base",          done: true },
@@ -181,6 +286,12 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
       {errorCode && ERROR_MESSAGES[errorCode] && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-400">
           {ERROR_MESSAGES[errorCode]}
+        </div>
+      )}
+
+      {proprietaire?.ne_pas_contacter && (
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+          Ne pas contacter — le passage aux statuts Contacté et RDV est bloqué pour ce prospect.
         </div>
       )}
 
@@ -254,6 +365,29 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
               <div className="rounded-xl border border-[#272727] bg-[#1C1C1C] p-4">
                 <p className="text-sm text-[#777]">Matricule (rôle d&apos;évaluation)</p>
                 <p className="mt-1 font-mono text-sm font-semibold text-[#F0F0F0]">{p.matricule ?? "—"}</p>
+                {p.matricule && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <CopyButton text={p.matricule} label="Copier le matricule" />
+                    {roleUrl ? (
+                      <a
+                        href={roleUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-lg border border-[#272727] px-3 py-1.5 text-xs font-medium text-[#777] transition hover:border-[#C9A84C] hover:text-[#C9A84C]"
+                      >
+                        Ouvrir le rôle ↗
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        className="cursor-not-allowed rounded-lg border border-[#272727] px-3 py-1.5 text-xs font-medium text-[#555]"
+                      >
+                        Lien non disponible
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
               {p.latitude != null && (
                 <div className="rounded-xl border border-[#272727] bg-[#1C1C1C] p-4 sm:col-span-2">
@@ -363,6 +497,25 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
               </div>
             </div>
           </div>
+
+          {/* Propriétaire (société) */}
+          {p.is_societe && (
+            <div className="rounded-2xl border border-[#272727] bg-[#141414] p-6 shadow-sm">
+              <h2 className="text-base font-semibold text-[#F0F0F0]">Propriétaire (société)</h2>
+              <p className="mt-2 text-sm text-[#777]">
+                Notez ici le nom et l&apos;adresse de la société une fois consultés sur le rôle d&apos;évaluation. Ces informations
+                sont privées à votre compte.
+              </p>
+              <div className="mt-4">
+                <ProspectSocieteForm
+                  prospectId={p.id}
+                  proprietaire={proprietaire}
+                  saveAction={upsertProprietaireSociete}
+                  deleteAction={deleteProprietaireSociete}
+                />
+              </div>
+            </div>
+          )}
 
           {/* Notes */}
           <div className="rounded-2xl border border-[#272727] bg-[#141414] p-6 shadow-sm">
