@@ -153,7 +153,7 @@ def geocode_one(adresse: str, ville: str, cache: dict, sleep_seconds: float = 1.
 
 def _make_supa():
     from supabase import create_client
-    return create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
+    return create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
 
 
 def _retry(fn, attempts: int = 5):
