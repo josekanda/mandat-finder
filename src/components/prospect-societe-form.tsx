@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { useFormStatus } from "react-dom";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
 import CopyButton from "@/components/copy-button";
 import {
   SOURCES_PROPRIETAIRE,
@@ -9,6 +8,8 @@ import {
   isValidNeq,
   sanitizeNeq,
   todayInToronto,
+  type ProprietaireFormState,
+  type ProprietaireInput,
 } from "@/lib/proprietaire-societe";
 
 export type ProprietaireSociete = {
@@ -20,8 +21,32 @@ export type ProprietaireSociete = {
   ne_pas_contacter: boolean;
 };
 
-function SubmitButton({ label }: { label: string }) {
-  const { pending } = useFormStatus();
+const INITIAL_STATE: ProprietaireFormState = { status: "idle" };
+
+function blankFields(): ProprietaireInput {
+  return {
+    nomSociete: "",
+    adressePostale: "",
+    neq: "",
+    source: SOURCES_PROPRIETAIRE[0],
+    dateConsultation: todayInToronto(),
+    nePasContacter: false,
+  };
+}
+
+function fieldsFromProprietaire(p: ProprietaireSociete | null): ProprietaireInput {
+  if (!p) return blankFields();
+  return {
+    nomSociete: p.nom_societe,
+    adressePostale: p.adresse_postale ?? "",
+    neq: p.neq ?? "",
+    source: p.source,
+    dateConsultation: p.date_consultation,
+    nePasContacter: p.ne_pas_contacter,
+  };
+}
+
+function SubmitButton({ label, pending }: { label: string; pending: boolean }) {
   return (
     <button
       type="submit"
@@ -41,18 +66,71 @@ export default function ProspectSocieteForm({
 }: {
   prospectId: string;
   proprietaire: ProprietaireSociete | null;
-  saveAction: (formData: FormData) => void | Promise<void>;
+  saveAction: (prevState: ProprietaireFormState, formData: FormData) => Promise<ProprietaireFormState>;
   deleteAction: (formData: FormData) => void | Promise<void>;
 }) {
+  const [state, formAction, isPending] = useActionState(saveAction, INITIAL_STATE);
   const [editing, setEditing] = useState(!proprietaire);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [neqInput, setNeqInput] = useState(proprietaire?.neq ?? "");
-  const neqTouched = neqInput.trim().length > 0;
-  const neqValid = !neqTouched || isValidNeq(neqInput);
+
+  // Tous les champs du formulaire sont controles. Un <form action={fn}> natif
+  // declenche un form.reset() du DOM apres resolution de l'action ; pour un
+  // <select>/<checkbox>, ce reset revient a la valeur de MONTAGE (pas a un
+  // defaultValue/defaultChecked mis a jour), ce qui desynchronisait Source et
+  // Ne pas contacter de l'etat React. On pilote desormais la soumission
+  // nous-memes (onSubmit + startTransition) pour eviter ce reset natif, donc
+  // tous les champs doivent etre controles pour continuer a refleter l'etat
+  // apres une erreur.
+  const [fields, setFields] = useState<ProprietaireInput>(() => fieldsFromProprietaire(proprietaire));
+  const [neqServerError, setNeqServerError] = useState<string | null>(null);
+
+  const [handledState, setHandledState] = useState(state);
+  if (state !== handledState) {
+    setHandledState(state);
+    setNeqServerError(state.neqError ?? null);
+    if (state.status === "success") {
+      setEditing(false);
+    } else if (state.status === "error" && state.values) {
+      setFields(state.values);
+    }
+  }
+
+  // Une suppression fait passer proprietaire a null (revalidation serveur) :
+  // on vide alors les champs (point 4).
+  const [trackedProprietaire, setTrackedProprietaire] = useState(proprietaire);
+  if (proprietaire !== trackedProprietaire) {
+    setTrackedProprietaire(proprietaire);
+    if (!proprietaire) {
+      setFields(blankFields());
+      setNeqServerError(null);
+    }
+  }
+
+  function syncFieldsFromProprietaire(p: ProprietaireSociete | null) {
+    setFields(fieldsFromProprietaire(p));
+    setNeqServerError(null);
+  }
+
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    startTransition(() => {
+      formAction(formData);
+    });
+  }
+
+  const neqTouched = fields.neq.trim().length > 0;
+  const neqValid = !neqTouched || isValidNeq(fields.neq);
+  const neqMessage = neqServerError ?? (!neqValid ? "Le NEQ doit compter 10 chiffres et commencer par 11 ou 33." : null);
 
   if (!editing && proprietaire) {
     return (
       <div className="space-y-4">
+        {state.status === "success" && (
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-400">
+            Enregistré
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-[#272727] bg-[#1C1C1C] p-4 sm:col-span-2">
             <p className="text-sm text-[#777]">Nom de la société</p>
@@ -89,7 +167,10 @@ export default function ProspectSocieteForm({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setEditing(true)}
+            onClick={() => {
+              syncFieldsFromProprietaire(proprietaire);
+              setEditing(true);
+            }}
             className="rounded-lg border border-[#272727] px-3 py-1.5 text-xs font-medium text-[#777] transition hover:border-[#C9A84C] hover:text-[#C9A84C]"
           >
             Modifier
@@ -131,8 +212,14 @@ export default function ProspectSocieteForm({
   }
 
   return (
-    <form action={saveAction} className="space-y-3">
+    <form onSubmit={handleSubmit} className="space-y-3">
       <input type="hidden" name="prospectId" value={prospectId} />
+
+      {state.status === "error" && state.message && (
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+          {state.message}
+        </div>
+      )}
 
       <label className="block">
         <span className="mb-1 block text-sm font-medium text-[#999]">Nom de la société</span>
@@ -141,7 +228,8 @@ export default function ProspectSocieteForm({
           name="nomSociete"
           required
           maxLength={200}
-          defaultValue={proprietaire?.nom_societe ?? ""}
+          value={fields.nomSociete}
+          onChange={(e) => setFields({ ...fields, nomSociete: e.target.value })}
           className="w-full rounded-lg border border-[#272727] bg-[#1C1C1C] px-3 py-2 text-sm text-[#F0F0F0] outline-none transition placeholder:text-[#555] focus:border-[#C9A84C]"
         />
       </label>
@@ -152,7 +240,8 @@ export default function ProspectSocieteForm({
           name="adressePostale"
           rows={3}
           maxLength={500}
-          defaultValue={proprietaire?.adresse_postale ?? ""}
+          value={fields.adressePostale}
+          onChange={(e) => setFields({ ...fields, adressePostale: e.target.value })}
           placeholder="Numéro, rue, ville, code postal…"
           className="w-full resize-none rounded-lg border border-[#272727] bg-[#1C1C1C] px-3 py-2 text-sm text-[#F0F0F0] outline-none transition placeholder:text-[#555] focus:border-[#C9A84C]"
         />
@@ -163,26 +252,30 @@ export default function ProspectSocieteForm({
         <input
           type="text"
           name="neq"
-          value={neqInput}
-          onChange={(e) => setNeqInput(sanitizeNeq(e.target.value))}
+          value={fields.neq}
+          onChange={(e) => {
+            setFields({ ...fields, neq: sanitizeNeq(e.target.value) });
+            setNeqServerError(null);
+          }}
           placeholder="10 chiffres, commence par 11 ou 33"
           className={`w-full rounded-lg border bg-[#1C1C1C] px-3 py-2 text-sm text-[#F0F0F0] outline-none transition placeholder:text-[#555] focus:border-[#C9A84C] ${
-            neqValid ? "border-[#272727]" : "border-red-500/60"
+            neqMessage ? "border-red-500/60" : "border-[#272727]"
           }`}
         />
-        {!neqValid && <span className="mt-1 block text-xs text-red-400">NEQ invalide — 10 chiffres commençant par 11 ou 33.</span>}
+        {neqMessage && <span className="mt-1 block text-xs text-red-400">{neqMessage}</span>}
       </label>
 
       <label className="block">
         <span className="mb-1 block text-sm font-medium text-[#999]">Source</span>
         <select
           name="source"
-          defaultValue={proprietaire?.source ?? SOURCES_PROPRIETAIRE[0]}
+          value={fields.source}
+          onChange={(e) => setFields({ ...fields, source: e.target.value })}
           className="w-full rounded-lg border border-[#272727] bg-[#1C1C1C] px-3 py-2 text-sm text-[#F0F0F0] outline-none transition focus:border-[#C9A84C]"
         >
-          {SOURCES_PROPRIETAIRE.map((source) => (
-            <option key={source} value={source}>
-              {source}
+          {SOURCES_PROPRIETAIRE.map((sourceOption) => (
+            <option key={sourceOption} value={sourceOption}>
+              {sourceOption}
             </option>
           ))}
         </select>
@@ -194,22 +287,31 @@ export default function ProspectSocieteForm({
           type="date"
           name="dateConsultation"
           required
-          defaultValue={proprietaire?.date_consultation ?? todayInToronto()}
+          value={fields.dateConsultation}
+          onChange={(e) => setFields({ ...fields, dateConsultation: e.target.value })}
           className="w-full rounded-lg border border-[#272727] bg-[#1C1C1C] px-3 py-2 text-sm text-[#F0F0F0] outline-none transition focus:border-[#C9A84C]"
         />
       </label>
 
       <label className="flex items-center gap-2 text-sm text-[#999]">
-        <input type="checkbox" name="nePasContacter" defaultChecked={proprietaire?.ne_pas_contacter ?? false} />
+        <input
+          type="checkbox"
+          name="nePasContacter"
+          checked={fields.nePasContacter}
+          onChange={(e) => setFields({ ...fields, nePasContacter: e.target.checked })}
+        />
         Ne pas contacter
       </label>
 
       <div className="flex gap-2">
-        <SubmitButton label={proprietaire ? "Enregistrer" : "Enregistrer"} />
+        <SubmitButton label="Enregistrer" pending={isPending} />
         {proprietaire && (
           <button
             type="button"
-            onClick={() => setEditing(false)}
+            onClick={() => {
+              syncFieldsFromProprietaire(proprietaire);
+              setEditing(false);
+            }}
             className="rounded-lg border border-[#272727] px-4 py-2 text-sm font-medium text-[#777] transition hover:border-[#C9A84C] hover:text-[#C9A84C]"
           >
             Annuler
