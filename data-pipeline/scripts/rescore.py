@@ -40,7 +40,7 @@ FETCH_COLUMNS = (
 
 def make_supa():
     from supabase import create_client
-    return create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
+    return create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
 
 
 def fetch_all(region: str | None) -> pd.DataFrame:

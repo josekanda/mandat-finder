@@ -86,7 +86,7 @@ load_dotenv(BASE_DIR.parents[0] / ".env")
 
 def _get_supa():
     url = os.environ["SUPABASE_URL"]
-    key = os.environ["SUPABASE_SERVICE_KEY"]
+    key = os.environ["SUPABASE_SECRET_KEY"]
     return create_client(url, key)
 
 PROSPECT_SCHEMA = DataFrameSchema(
