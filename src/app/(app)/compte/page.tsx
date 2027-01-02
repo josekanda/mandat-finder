@@ -16,7 +16,14 @@ const STATUT_LABELS: Record<string, string> = {
   canceled: "Annulé",
 };
 
-export default async function ComptePage() {
+const ERROR_MESSAGES: Record<string, string> = {
+  no_stripe_customer: "Aucun abonnement Stripe actif n'est associé à ce compte. Contactez le support si vous pensez qu'il s'agit d'une erreur.",
+};
+
+type PageProps = { searchParams: Promise<{ error?: string }> };
+
+export default async function ComptePage({ searchParams }: PageProps) {
+  const { error: errorCode } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
@@ -42,6 +49,12 @@ export default async function ComptePage() {
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#F0F0F0]">Mon compte</h1>
         <p className="mt-2 text-sm text-[#777]">Abonnement, facturation et déconnexion.</p>
       </section>
+
+      {errorCode && ERROR_MESSAGES[errorCode] && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-400">
+          {ERROR_MESSAGES[errorCode]}
+        </div>
+      )}
 
       <section className="rounded-2xl border border-[#272727] bg-[#141414] p-5">
         <h2 className="text-base font-semibold text-[#F0F0F0]">Profil</h2>

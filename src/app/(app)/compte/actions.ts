@@ -25,7 +25,7 @@ export async function openBillingPortal() {
     .eq("id", agenceId)
     .single();
 
-  if (!agence?.stripe_customer_id) redirect("/dashboard");
+  if (!agence?.stripe_customer_id) redirect("/compte?error=no_stripe_customer");
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL!;
   const portalSession = await getStripe().billingPortal.sessions.create({

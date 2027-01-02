@@ -2,10 +2,22 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import LoginForm from "@/components/login-form";
+import { createServiceClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Connexion" };
+export const revalidate = 86400;
 
-export default function LoginPage() {
+async function getProprietesAnalyseesCount() {
+  const supabase = createServiceClient();
+  const { count } = await supabase
+    .from("prospects")
+    .select("id", { count: "exact", head: true });
+  return count ?? 0;
+}
+
+export default async function LoginPage() {
+  const proprietesCount = await getProprietesAnalyseesCount();
+
   return (
     <main
       className="min-h-screen text-[#F0F0F0]"
@@ -51,7 +63,9 @@ export default function LoginPage() {
             </div>
 
             <div className="rounded-2xl border border-[#272727] bg-[#141414] p-5">
-              <p className="text-sm font-semibold text-[#F0F0F0]">30 396 propriétés analysées</p>
+              <p className="text-sm font-semibold text-[#F0F0F0]">
+                {proprietesCount.toLocaleString("fr-CA")} propriétés analysées
+              </p>
               <p className="mt-2 text-sm text-[#777]">
                 Montréal · Laval · Laurentides — mis à jour chaque trimestre via le MAMH.
               </p>
