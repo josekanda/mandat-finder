@@ -160,14 +160,3 @@ describe("validateProprietaireInput", () => {
     });
   });
 });
-
-// Point 3 : apres un enregistrement reussi, l'action renvoie un etat "success"
-// avec le message "Enregistré" -- c'est ce contrat que le composant utilise
-// pour fermer le mode edition (effet testable uniquement en composant ; ce
-// depot n'a pas d'infra de test de composants React, voir PR).
-describe("contrat de succes attendu par le composant (point 3)", () => {
-  it("le message de succes est exactement \"Enregistré\"", () => {
-    const successState = { status: "success" as const, message: "Enregistré" };
-    expect(successState.message).toBe("Enregistré");
-  });
-});

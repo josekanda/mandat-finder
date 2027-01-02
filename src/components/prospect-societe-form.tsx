@@ -50,17 +50,52 @@ export default function ProspectSocieteForm({
   const [state, formAction] = useActionState(saveAction, INITIAL_STATE);
   const [editing, setEditing] = useState(!proprietaire);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [neqInput, setNeqInput] = useState(proprietaire?.neq ?? "");
-  const [handledState, setHandledState] = useState(state);
 
+  // Source et "ne pas contacter" sont controles : React reinitialise un <select>
+  // / une <checkbox> a leur valeur de montage apres une action, meme si on change
+  // defaultValue/defaultChecked -- seul un champ controle garantit qu'une valeur
+  // refusee par le serveur reste affichee (point 2).
+  const [neqInput, setNeqInput] = useState(proprietaire?.neq ?? "");
+  const [source, setSource] = useState(proprietaire?.source ?? SOURCES_PROPRIETAIRE[0]);
+  const [nePasContacter, setNePasContacter] = useState(proprietaire?.ne_pas_contacter ?? false);
+  const [neqServerError, setNeqServerError] = useState<string | null>(null);
+
+  const [handledState, setHandledState] = useState(state);
   if (state !== handledState) {
     setHandledState(state);
-    if (state.status === "success") setEditing(false);
+    setNeqServerError(state.neqError ?? null);
+    if (state.status === "success") {
+      setEditing(false);
+    } else if (state.status === "error" && state.values) {
+      setNeqInput(state.values.neq);
+      setSource(state.values.source);
+      setNePasContacter(state.values.nePasContacter);
+    }
+  }
+
+  // Une suppression fait passer proprietaire a null (revalidation serveur) :
+  // on vide alors les champs controles (point 4).
+  const [trackedProprietaire, setTrackedProprietaire] = useState(proprietaire);
+  if (proprietaire !== trackedProprietaire) {
+    setTrackedProprietaire(proprietaire);
+    if (!proprietaire) {
+      setNeqInput("");
+      setSource(SOURCES_PROPRIETAIRE[0]);
+      setNePasContacter(false);
+      setNeqServerError(null);
+    }
+  }
+
+  function syncFieldsFromProprietaire(p: ProprietaireSociete | null) {
+    setNeqInput(p?.neq ?? "");
+    setSource(p?.source ?? SOURCES_PROPRIETAIRE[0]);
+    setNePasContacter(p?.ne_pas_contacter ?? false);
+    setNeqServerError(null);
   }
 
   const neqTouched = neqInput.trim().length > 0;
   const neqValid = !neqTouched || isValidNeq(neqInput);
-  const neqMessage = state.neqError ?? (!neqValid ? "Le NEQ doit compter 10 chiffres et commencer par 11 ou 33." : null);
+  const neqMessage = neqServerError ?? (!neqValid ? "Le NEQ doit compter 10 chiffres et commencer par 11 ou 33." : null);
 
   if (!editing && proprietaire) {
     return (
@@ -106,7 +141,10 @@ export default function ProspectSocieteForm({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setEditing(true)}
+            onClick={() => {
+              syncFieldsFromProprietaire(proprietaire);
+              setEditing(true);
+            }}
             className="rounded-lg border border-[#272727] px-3 py-1.5 text-xs font-medium text-[#777] transition hover:border-[#C9A84C] hover:text-[#C9A84C]"
           >
             Modifier
@@ -187,7 +225,10 @@ export default function ProspectSocieteForm({
           type="text"
           name="neq"
           value={neqInput}
-          onChange={(e) => setNeqInput(sanitizeNeq(e.target.value))}
+          onChange={(e) => {
+            setNeqInput(sanitizeNeq(e.target.value));
+            setNeqServerError(null);
+          }}
           placeholder="10 chiffres, commence par 11 ou 33"
           className={`w-full rounded-lg border bg-[#1C1C1C] px-3 py-2 text-sm text-[#F0F0F0] outline-none transition placeholder:text-[#555] focus:border-[#C9A84C] ${
             neqMessage ? "border-red-500/60" : "border-[#272727]"
@@ -200,12 +241,13 @@ export default function ProspectSocieteForm({
         <span className="mb-1 block text-sm font-medium text-[#999]">Source</span>
         <select
           name="source"
-          defaultValue={state.values?.source ?? proprietaire?.source ?? SOURCES_PROPRIETAIRE[0]}
+          value={source}
+          onChange={(e) => setSource(e.target.value)}
           className="w-full rounded-lg border border-[#272727] bg-[#1C1C1C] px-3 py-2 text-sm text-[#F0F0F0] outline-none transition focus:border-[#C9A84C]"
         >
-          {SOURCES_PROPRIETAIRE.map((source) => (
-            <option key={source} value={source}>
-              {source}
+          {SOURCES_PROPRIETAIRE.map((sourceOption) => (
+            <option key={sourceOption} value={sourceOption}>
+              {sourceOption}
             </option>
           ))}
         </select>
@@ -226,7 +268,8 @@ export default function ProspectSocieteForm({
         <input
           type="checkbox"
           name="nePasContacter"
-          defaultChecked={state.values?.nePasContacter ?? proprietaire?.ne_pas_contacter ?? false}
+          checked={nePasContacter}
+          onChange={(e) => setNePasContacter(e.target.checked)}
         />
         Ne pas contacter
       </label>
@@ -236,7 +279,10 @@ export default function ProspectSocieteForm({
         {proprietaire && (
           <button
             type="button"
-            onClick={() => setEditing(false)}
+            onClick={() => {
+              syncFieldsFromProprietaire(proprietaire);
+              setEditing(false);
+            }}
             className="rounded-lg border border-[#272727] px-4 py-2 text-sm font-medium text-[#777] transition hover:border-[#C9A84C] hover:text-[#C9A84C]"
           >
             Annuler
