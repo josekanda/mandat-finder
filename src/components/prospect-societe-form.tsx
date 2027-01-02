@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import CopyButton from "@/components/copy-button";
 import {
@@ -9,6 +9,7 @@ import {
   isValidNeq,
   sanitizeNeq,
   todayInToronto,
+  type ProprietaireFormState,
 } from "@/lib/proprietaire-societe";
 
 export type ProprietaireSociete = {
@@ -19,6 +20,8 @@ export type ProprietaireSociete = {
   date_consultation: string;
   ne_pas_contacter: boolean;
 };
+
+const INITIAL_STATE: ProprietaireFormState = { status: "idle" };
 
 function SubmitButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
@@ -41,18 +44,32 @@ export default function ProspectSocieteForm({
 }: {
   prospectId: string;
   proprietaire: ProprietaireSociete | null;
-  saveAction: (formData: FormData) => void | Promise<void>;
+  saveAction: (prevState: ProprietaireFormState, formData: FormData) => Promise<ProprietaireFormState>;
   deleteAction: (formData: FormData) => void | Promise<void>;
 }) {
+  const [state, formAction] = useActionState(saveAction, INITIAL_STATE);
   const [editing, setEditing] = useState(!proprietaire);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [neqInput, setNeqInput] = useState(proprietaire?.neq ?? "");
+  const [handledState, setHandledState] = useState(state);
+
+  if (state !== handledState) {
+    setHandledState(state);
+    if (state.status === "success") setEditing(false);
+  }
+
   const neqTouched = neqInput.trim().length > 0;
   const neqValid = !neqTouched || isValidNeq(neqInput);
+  const neqMessage = state.neqError ?? (!neqValid ? "Le NEQ doit compter 10 chiffres et commencer par 11 ou 33." : null);
 
   if (!editing && proprietaire) {
     return (
       <div className="space-y-4">
+        {state.status === "success" && (
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-400">
+            Enregistré
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-[#272727] bg-[#1C1C1C] p-4 sm:col-span-2">
             <p className="text-sm text-[#777]">Nom de la société</p>
@@ -131,8 +148,14 @@ export default function ProspectSocieteForm({
   }
 
   return (
-    <form action={saveAction} className="space-y-3">
+    <form action={formAction} className="space-y-3">
       <input type="hidden" name="prospectId" value={prospectId} />
+
+      {state.status === "error" && state.message && (
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+          {state.message}
+        </div>
+      )}
 
       <label className="block">
         <span className="mb-1 block text-sm font-medium text-[#999]">Nom de la société</span>
@@ -141,7 +164,7 @@ export default function ProspectSocieteForm({
           name="nomSociete"
           required
           maxLength={200}
-          defaultValue={proprietaire?.nom_societe ?? ""}
+          defaultValue={state.values?.nomSociete ?? proprietaire?.nom_societe ?? ""}
           className="w-full rounded-lg border border-[#272727] bg-[#1C1C1C] px-3 py-2 text-sm text-[#F0F0F0] outline-none transition placeholder:text-[#555] focus:border-[#C9A84C]"
         />
       </label>
@@ -152,7 +175,7 @@ export default function ProspectSocieteForm({
           name="adressePostale"
           rows={3}
           maxLength={500}
-          defaultValue={proprietaire?.adresse_postale ?? ""}
+          defaultValue={state.values?.adressePostale ?? proprietaire?.adresse_postale ?? ""}
           placeholder="Numéro, rue, ville, code postal…"
           className="w-full resize-none rounded-lg border border-[#272727] bg-[#1C1C1C] px-3 py-2 text-sm text-[#F0F0F0] outline-none transition placeholder:text-[#555] focus:border-[#C9A84C]"
         />
@@ -167,17 +190,17 @@ export default function ProspectSocieteForm({
           onChange={(e) => setNeqInput(sanitizeNeq(e.target.value))}
           placeholder="10 chiffres, commence par 11 ou 33"
           className={`w-full rounded-lg border bg-[#1C1C1C] px-3 py-2 text-sm text-[#F0F0F0] outline-none transition placeholder:text-[#555] focus:border-[#C9A84C] ${
-            neqValid ? "border-[#272727]" : "border-red-500/60"
+            neqMessage ? "border-red-500/60" : "border-[#272727]"
           }`}
         />
-        {!neqValid && <span className="mt-1 block text-xs text-red-400">NEQ invalide — 10 chiffres commençant par 11 ou 33.</span>}
+        {neqMessage && <span className="mt-1 block text-xs text-red-400">{neqMessage}</span>}
       </label>
 
       <label className="block">
         <span className="mb-1 block text-sm font-medium text-[#999]">Source</span>
         <select
           name="source"
-          defaultValue={proprietaire?.source ?? SOURCES_PROPRIETAIRE[0]}
+          defaultValue={state.values?.source ?? proprietaire?.source ?? SOURCES_PROPRIETAIRE[0]}
           className="w-full rounded-lg border border-[#272727] bg-[#1C1C1C] px-3 py-2 text-sm text-[#F0F0F0] outline-none transition focus:border-[#C9A84C]"
         >
           {SOURCES_PROPRIETAIRE.map((source) => (
@@ -194,18 +217,22 @@ export default function ProspectSocieteForm({
           type="date"
           name="dateConsultation"
           required
-          defaultValue={proprietaire?.date_consultation ?? todayInToronto()}
+          defaultValue={state.values?.dateConsultation ?? proprietaire?.date_consultation ?? todayInToronto()}
           className="w-full rounded-lg border border-[#272727] bg-[#1C1C1C] px-3 py-2 text-sm text-[#F0F0F0] outline-none transition focus:border-[#C9A84C]"
         />
       </label>
 
       <label className="flex items-center gap-2 text-sm text-[#999]">
-        <input type="checkbox" name="nePasContacter" defaultChecked={proprietaire?.ne_pas_contacter ?? false} />
+        <input
+          type="checkbox"
+          name="nePasContacter"
+          defaultChecked={state.values?.nePasContacter ?? proprietaire?.ne_pas_contacter ?? false}
+        />
         Ne pas contacter
       </label>
 
       <div className="flex gap-2">
-        <SubmitButton label={proprietaire ? "Enregistrer" : "Enregistrer"} />
+        <SubmitButton label="Enregistrer" />
         {proprietaire && (
           <button
             type="button"

@@ -15,7 +15,7 @@ import { scoreBreakdown } from "@/lib/score-breakdown";
 import { formatAdresse, formatCodePostal, toSentenceCase } from "@/lib/display-format";
 import { formatStatut } from "@/lib/prospect-suivi";
 import { ROLE_EVALUATION_URLS } from "@/lib/role-evaluation-urls";
-import { SOURCES_PROPRIETAIRE, type SourceProprietaire, isValidNeq, sanitizeNeq, sanitizeText } from "@/lib/proprietaire-societe";
+import { validateProprietaireInput, type ProprietaireFormState } from "@/lib/proprietaire-societe";
 
 type ProspectDetail = {
   id: string;
@@ -54,7 +54,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   notes_failed: "Impossible d'enregistrer les notes.",
   subscription_inactive: "Votre abonnement n'est plus actif. Mettez à jour votre moyen de paiement pour continuer.",
   ne_pas_contacter: "Ce prospect est marqué « Ne pas contacter ». Impossible de passer à Contacté ou RDV.",
-  proprietaire_failed: "Impossible d'enregistrer les informations de la société.",
 };
 
 function googleMapsUrl(p: Pick<ProspectDetail, "latitude" | "longitude" | "adresse" | "municipalite" | "code_postal">) {
@@ -143,54 +142,67 @@ async function updateProspectNotes(formData: FormData) {
   revalidatePath(`/prospects/${prospectId}`);
 }
 
-async function upsertProprietaireSociete(formData: FormData) {
+async function upsertProprietaireSociete(
+  _prevState: ProprietaireFormState,
+  formData: FormData
+): Promise<ProprietaireFormState> {
   "use server";
   const prospectId = String(formData.get("prospectId") ?? "");
-  if (!prospectId) return;
+
+  const validation = validateProprietaireInput({
+    nomSociete: String(formData.get("nomSociete") ?? ""),
+    adressePostale: String(formData.get("adressePostale") ?? ""),
+    neq: String(formData.get("neq") ?? ""),
+    source: String(formData.get("source") ?? ""),
+    dateConsultation: String(formData.get("dateConsultation") ?? ""),
+    nePasContacter: formData.get("nePasContacter") === "on",
+  });
+
+  if (!prospectId) {
+    return { status: "error", message: "Requête invalide.", values: validation.values };
+  }
+  if (!validation.valid) {
+    return { status: "error", message: validation.message, neqError: validation.neqError, values: validation.values };
+  }
 
   const supabase = await createClient();
   const agenceId = await getCurrentAgenceId(supabase);
-  if (!agenceId) return;
+  if (!agenceId) {
+    return { status: "error", message: "Session expirée. Rechargez la page.", values: validation.values };
+  }
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return;
+  if (!user) {
+    return { status: "error", message: "Session expirée. Rechargez la page.", values: validation.values };
+  }
 
   const billing = await getAgenceBillingInfo(agenceId);
   if (!billing || !isWriteAllowed(billing.subscriptionStatus)) {
     redirect(`/prospects/${prospectId}?error=subscription_inactive`);
   }
 
-  const nomSociete = sanitizeText(String(formData.get("nomSociete") ?? ""), 200);
-  const adressePostale = sanitizeText(String(formData.get("adressePostale") ?? ""), 500) || null;
-  const neqRaw = String(formData.get("neq") ?? "");
-  const neq = neqRaw.trim() ? sanitizeNeq(neqRaw) : null;
-  const source = String(formData.get("source") ?? "");
-  const dateConsultation = String(formData.get("dateConsultation") ?? "");
-  const nePasContacter = formData.get("nePasContacter") === "on";
-
-  if (!nomSociete) redirect(`/prospects/${prospectId}?error=proprietaire_failed`);
-  if (!SOURCES_PROPRIETAIRE.includes(source as SourceProprietaire)) redirect(`/prospects/${prospectId}?error=proprietaire_failed`);
-  if (!dateConsultation) redirect(`/prospects/${prospectId}?error=proprietaire_failed`);
-  if (neq && !isValidNeq(neq)) redirect(`/prospects/${prospectId}?error=proprietaire_failed`);
-
   const { error } = await supabase.from("prospect_proprietaires").upsert(
     {
       prospect_id: prospectId,
       user_id: user.id,
-      nom_societe: nomSociete,
-      adresse_postale: adressePostale,
-      neq,
-      source,
-      date_consultation: dateConsultation,
-      ne_pas_contacter: nePasContacter,
+      nom_societe: validation.values.nomSociete,
+      adresse_postale: validation.values.adressePostale || null,
+      neq: validation.values.neq || null,
+      source: validation.values.source,
+      date_consultation: validation.values.dateConsultation,
+      ne_pas_contacter: validation.values.nePasContacter,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "prospect_id,user_id" }
   );
-  if (error) redirect(`/prospects/${prospectId}?error=proprietaire_failed`);
+  if (error) {
+    return { status: "error", message: "Impossible d'enregistrer les informations de la société.", values: validation.values };
+  }
+
   revalidatePath(`/prospects/${prospectId}`);
+  return { status: "success", message: "Enregistré" };
 }
 
 async function deleteProprietaireSociete(formData: FormData) {
@@ -387,6 +399,11 @@ export default async function ProspectDetailPage({ params, searchParams }: PageP
                       </button>
                     )}
                   </div>
+                )}
+                {roleUrl && (
+                  <p className="mt-2 text-xs text-[#555]">
+                    Vérifiez les conditions d&apos;utilisation du site. Un compte professionnel peut être requis.
+                  </p>
                 )}
               </div>
               {p.latitude != null && (
